@@ -37,8 +37,9 @@ export class MatchDetail {
   match = () => this.scorecard()?.match ?? null;
   innings = () => this.scorecard()?.innings ?? [];
 
-  teamName(team: Team | string): string {
-    return typeof team === 'string' ? team : team.name;
+  teamName(team: Team | string | null | undefined): string {
+    if (!team) return 'Unknown Team';
+    return typeof team === 'string' ? team : team.name || team.shortName || 'Unknown Team';
   }
 
   /** "R/B (4s, 6s)" style dismissal line, e.g. "b Bulaa" / "c Bapu b Bulaa" / "run out (Bapu)" / "not out". */

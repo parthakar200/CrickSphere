@@ -4,6 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import { TokenStorageService } from './token-storage.service';
 import { LocalityService } from './locality.service';
+import { SocketService } from './socket.service';
 import { AuthResponse, LoginPayload, RegisterPayload, User, Locality } from '../models';
 import { ApiResponse } from '../models/api.model';
 
@@ -18,6 +19,7 @@ export class AuthService {
   private api = inject(ApiService);
   private tokens = inject(TokenStorageService);
   private localityService = inject(LocalityService);
+  private socketService = inject(SocketService);
   private router = inject(Router);
 
   private currentUserSignal = signal<User | null>(null);
@@ -57,6 +59,7 @@ export class AuthService {
       .pipe(
         tap((res) => {
           this.tokens.setTokens(res.data.accessToken, res.data.refreshToken);
+          this.socketService.reconnectIfConnected();
         })
       );
   }
@@ -77,6 +80,7 @@ export class AuthService {
   clearSession(): void {
     this.tokens.clear();
     this.currentUserSignal.set(null);
+    this.socketService.disconnect();
   }
 
   hasValidSession(): boolean {
@@ -96,6 +100,7 @@ export class AuthService {
     this.tokens.setTokens(data.accessToken, data.refreshToken);
     this.currentUserSignal.set(data.user);
     this.syncUserLocality(data.user);
+    this.socketService.reconnectIfConnected();
   }
 
   private syncUserLocality(user: User): void {

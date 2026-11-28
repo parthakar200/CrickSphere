@@ -14,22 +14,63 @@ import { TokenStorageService } from './token-storage.service';
 export class SocketService {
   private tokens = inject(TokenStorageService);
   private socket: Socket | null = null;
+  private connectedToken: string | null = null;
+  private activeMatchId: string | null = null;
+  private listeners = new Map<string, Set<(payload: unknown) => void>>();
 
   private connect(): Socket {
-    if (this.socket?.connected) return this.socket;
+    const token = this.tokens.getAccessToken();
+    if (this.socket && this.connectedToken !== token) {
+      this.socket.disconnect();
+      this.socket = null;
+    }
+    if (this.socket) return this.socket;
 
+    this.connectedToken = token;
     this.socket = io(environment.socketUrl, {
-      auth: { token: this.tokens.getAccessToken() },
+      auth: { token },
       transports: ['websocket', 'polling'],
     });
+
+    for (const [event, handlers] of this.listeners.entries()) {
+      for (const handler of handlers) {
+        this.socket.on(event, handler);
+      }
+    }
+    if (this.activeMatchId) {
+      this.socket.emit('match:join', { matchId: this.activeMatchId });
+    }
     return this.socket;
   }
 
+  reconnect(): Promise<void> {
+    if (this.socket) {
+      this.socket.disconnect();
+      this.socket = null;
+    }
+    const socket = this.connect();
+    if (socket.connected) return Promise.resolve();
+    return new Promise((resolve) => {
+      socket.once('connect', () => resolve());
+      setTimeout(() => resolve(), 3000);
+    });
+  }
+
+  reconnectIfConnected(): void {
+    if (this.socket) {
+      void this.reconnect();
+    }
+  }
+
   joinMatch(matchId: string): void {
+    this.activeMatchId = matchId;
     this.connect().emit('match:join', { matchId });
   }
 
   leaveMatch(matchId: string): void {
+    if (this.activeMatchId === matchId) {
+      this.activeMatchId = null;
+    }
     this.socket?.emit('match:leave', { matchId });
   }
 
@@ -37,9 +78,18 @@ export class SocketService {
   on<T>(event: string): Observable<T> {
     return new Observable<T>((subscriber) => {
       const socket = this.connect();
-      const handler = (payload: T) => subscriber.next(payload);
+      const handler = (payload: unknown) => subscriber.next(payload as T);
+      let set = this.listeners.get(event);
+      if (!set) {
+        set = new Set();
+        this.listeners.set(event, set);
+      }
+      set.add(handler);
       socket.on(event, handler);
-      return () => socket.off(event, handler);
+      return () => {
+        set?.delete(handler);
+        this.socket?.off(event, handler);
+      };
     });
   }
 
@@ -50,6 +100,8 @@ export class SocketService {
   }
 
   disconnect(): void {
+    this.activeMatchId = null;
+    this.connectedToken = null;
     this.socket?.disconnect();
     this.socket = null;
   }

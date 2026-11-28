@@ -59,12 +59,14 @@ export class Search {
            (r.tournaments?.length ?? 0) + (r.matches?.length ?? 0);
   }
 
-  teamName(team: { name: string; shortName: string } | string): string {
-    return typeof team === 'string' ? team : team.name;
+  teamName(team: { name: string; shortName: string } | string | null | undefined): string {
+    if (!team) return 'Unknown Team';
+    return typeof team === 'string' ? team : team.name || team.shortName || 'Unknown Team';
   }
 
-  teamShort(team: { name: string; shortName: string } | string): string {
-    return typeof team === 'string' ? team : team.shortName;
+  teamShort(team: { name: string; shortName: string } | string | null | undefined): string {
+    if (!team) return 'TBD';
+    return typeof team === 'string' ? team : team.shortName || team.name || 'TBD';
   }
 
   roleIcon(role: string): string {

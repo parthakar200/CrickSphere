@@ -4,7 +4,7 @@ import { Component, OnDestroy, computed, effect, inject, signal } from '@angular
 import { DatePipe, Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, finalize, of, switchMap } from 'rxjs';
+import { catchError, finalize, firstValueFrom, of, switchMap } from 'rxjs';
 import { MatchService } from '../../core/services/match.service';
 import { SocketService } from '../../core/services/socket.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -541,26 +541,38 @@ export class LiveMatch implements OnDestroy {
     this.manualOpeners.set(payload);
   }
 
+  private async emitScoringEvent<TPayload>(
+    event: string,
+    payload: TPayload
+  ): Promise<{ success: boolean; message?: string }> {
+    let ack = await this.socket.emitWithAck<TPayload, { success: boolean; message?: string }>(event, payload);
+    if (!ack.success && ack.message?.toLowerCase().includes('not authorized') && this.auth.isScorer()) {
+      try {
+        await firstValueFrom(this.auth.refreshAccessToken());
+        await this.socket.reconnect();
+        ack = await this.socket.emitWithAck<TPayload, { success: boolean; message?: string }>(event, payload);
+      } catch {
+        // Refresh failed; authRefreshInterceptor or caller will surface the error
+      }
+    }
+    return ack;
+  }
+
   recordBall(payload: RecordBallPayload): void {
     const inningsId = this.innings()?._id;
     if (!inningsId) return;
 
     this.ballSubmitting.set(true);
-    this.socket
-      .emitWithAck<{ matchId: string; inningsId: string; payload: RecordBallPayload }, { success: boolean; message?: string }>(
-        'ball:record',
-        { matchId: this.matchId, inningsId, payload }
-      )
-      .then((ack) => {
-        this.ballSubmitting.set(false);
-        if (!ack.success) {
-          this.notifications.error(ack.message || 'Failed to record ball');
-        } else {
-          this.manualOpeners.set(null);
-          this.manualNextBatsman.set(null); // innings doc now has the real batsman ref
-          this.refresh();
-        }
-      });
+    this.emitScoringEvent('ball:record', { matchId: this.matchId, inningsId, payload }).then((ack) => {
+      this.ballSubmitting.set(false);
+      if (!ack.success) {
+        this.notifications.error(ack.message || 'Failed to record ball');
+      } else {
+        this.manualOpeners.set(null);
+        this.manualNextBatsman.set(null); // innings doc now has the real batsman ref
+        this.refresh();
+      }
+    });
   }
 
   undoSubmitting = signal(false);
@@ -571,23 +583,18 @@ export class LiveMatch implements OnDestroy {
     if (!confirm('Undo the last ball? This cannot be reversed.')) return;
 
     this.undoSubmitting.set(true);
-    this.socket
-      .emitWithAck<{ matchId: string; inningsId: string }, { success: boolean; message?: string }>('ball:undo', {
-        matchId: this.matchId,
-        inningsId,
-      })
-      .then((ack) => {
-        this.undoSubmitting.set(false);
-        if (!ack.success) {
-          this.notifications.error(ack.message || 'Failed to undo the last ball');
-        } else {
-          this.notifications.success('Last ball undone');
-          this.manualOpeners.set(null);
-          this.manualNextBowler.set(null);
-          this.manualNextBatsman.set(null);
-          this.refresh();
-        }
-      });
+    this.emitScoringEvent('ball:undo', { matchId: this.matchId, inningsId }).then((ack) => {
+      this.undoSubmitting.set(false);
+      if (!ack.success) {
+        this.notifications.error(ack.message || 'Failed to undo the last ball');
+      } else {
+        this.notifications.success('Last ball undone');
+        this.manualOpeners.set(null);
+        this.manualNextBowler.set(null);
+        this.manualNextBatsman.set(null);
+        this.refresh();
+      }
+    });
   }
 
   startNextInnings(): void {
