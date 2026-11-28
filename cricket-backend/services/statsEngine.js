@@ -59,37 +59,36 @@ async function getOrCreateCareerStats(player) {
 async function applyBallToStats(ball, context) {
   const { matchId, inningsId, battingTeamId, bowlingTeamId, mode, tournamentId } = context;
 
-  // ---------- BATTING ----------
-  const battingRow = await getOrCreateBattingRow({
-    player: ball.striker,
-    match: matchId,
-    innings: inningsId,
-    team: battingTeamId,
-    mode,
-    tournament: tournamentId,
-  });
+  const updateBatting = async () => {
+    const battingRow = await getOrCreateBattingRow({
+      player: ball.striker,
+      match: matchId,
+      innings: inningsId,
+      team: battingTeamId,
+      mode,
+      tournament: tournamentId,
+    });
 
-  const isLegalBatterBall = ball.extra.type !== 'wide'; // wides don't count as a ball faced
-  if (isLegalBatterBall) {
-    battingRow.ballsFaced += 1;
-  }
-  battingRow.runs += ball.runsScored;
-  if (ball.isFour) battingRow.fours += 1;
-  if (ball.isSix) battingRow.sixes += 1;
+    const isLegalBatterBall = ball.extra.type !== 'wide';
+    if (isLegalBatterBall) {
+      battingRow.ballsFaced += 1;
+    }
+    battingRow.runs += ball.runsScored;
+    if (ball.isFour) battingRow.fours += 1;
+    if (ball.isSix) battingRow.sixes += 1;
 
-  if (ball.isWicket && String(ball.wicket.playerOut) === String(ball.striker)) {
-    battingRow.isOut = true;
-    battingRow.dismissalType = ball.wicket.dismissalType;
-    if (ball.wicket.bowlerCredited) battingRow.bowlerOut = ball.bowler;
-    if (ball.wicket.fielder) battingRow.fielderOut = ball.wicket.fielder;
-  }
-  await battingRow.save();
+    if (ball.isWicket && String(ball.wicket.playerOut) === String(ball.striker)) {
+      battingRow.isOut = true;
+      battingRow.dismissalType = ball.wicket.dismissalType;
+      if (ball.wicket.bowlerCredited) battingRow.bowlerOut = ball.bowler;
+      if (ball.wicket.fielder) battingRow.fielderOut = ball.wicket.fielder;
+    }
+    await battingRow.save();
+    return battingRow;
+  };
 
-  // A run-out (or similar dismissal) can claim the NON-striker instead of the
-  // striker — e.g. the striker hits the ball and the non-striker is run out
-  // going for the run. That batsman's own BattingStats row must be updated too,
-  // since it's a separate document from the striker's.
-  if (ball.isWicket && String(ball.wicket.playerOut) !== String(ball.striker)) {
+  const updateNonStrikerDismissal = async () => {
+    if (!(ball.isWicket && String(ball.wicket.playerOut) !== String(ball.striker))) return;
     const dismissedNonStrikerRow = await getOrCreateBattingRow({
       player: ball.wicket.playerOut,
       match: matchId,
@@ -101,40 +100,39 @@ async function applyBallToStats(ball, context) {
     dismissedNonStrikerRow.isOut = true;
     dismissedNonStrikerRow.dismissalType = ball.wicket.dismissalType;
     if (ball.wicket.fielder) dismissedNonStrikerRow.fielderOut = ball.wicket.fielder;
-    // Run-outs (and similar) are never credited to the bowler, so bowlerOut is
-    // intentionally left unset here.
     await dismissedNonStrikerRow.save();
-  }
+  };
 
-  // ---------- BOWLING ----------
-  const bowlingRow = await getOrCreateBowlingRow({
-    player: ball.bowler,
-    match: matchId,
-    innings: inningsId,
-    team: bowlingTeamId,
-    mode,
-    tournament: tournamentId,
-  });
+  const updateBowling = async () => {
+    const bowlingRow = await getOrCreateBowlingRow({
+      player: ball.bowler,
+      match: matchId,
+      innings: inningsId,
+      team: bowlingTeamId,
+      mode,
+      tournament: tournamentId,
+    });
 
-  if (ball.isLegal) {
-    bowlingRow.ballsBowled += 1;
-    if (ball.totalRuns === 0) bowlingRow.dotBalls += 1;
-  }
-  if (ball.extra.type === 'wide') bowlingRow.wides += ball.extra.runs;
-  if (ball.extra.type === 'no-ball') bowlingRow.noBalls += ball.extra.runs;
+    if (ball.isLegal) {
+      bowlingRow.ballsBowled += 1;
+      if (ball.totalRuns === 0) bowlingRow.dotBalls += 1;
+    }
+    if (ball.extra.type === 'wide') bowlingRow.wides += ball.extra.runs;
+    if (ball.extra.type === 'no-ball') bowlingRow.noBalls += ball.extra.runs;
 
-  // Runs conceded by the bowler = runs off the bat + wides + no-balls (NOT byes/leg-byes).
-  const runsAgainstBowler =
-    ball.runsScored + (ball.extra.type === 'wide' || ball.extra.type === 'no-ball' ? ball.extra.runs : 0);
-  bowlingRow.runsConceded += runsAgainstBowler;
+    const runsAgainstBowler =
+      ball.runsScored + (ball.extra.type === 'wide' || ball.extra.type === 'no-ball' ? ball.extra.runs : 0);
+    bowlingRow.runsConceded += runsAgainstBowler;
 
-  if (ball.isWicket && ball.wicket.bowlerCredited) {
-    bowlingRow.wickets += 1;
-  }
-  await bowlingRow.save();
+    if (ball.isWicket && ball.wicket.bowlerCredited) {
+      bowlingRow.wickets += 1;
+    }
+    await bowlingRow.save();
+    return bowlingRow;
+  };
 
-  // ---------- FIELDING ----------
-  if (ball.isWicket && ball.wicket.fielder) {
+  const updateFielding = async () => {
+    if (!(ball.isWicket && ball.wicket.fielder)) return;
     const fieldingRow = await getOrCreateFieldingRow({
       player: ball.wicket.fielder,
       match: matchId,
@@ -148,7 +146,14 @@ async function applyBallToStats(ball, context) {
     else if (ball.wicket.dismissalType === 'stumped') fieldingRow.stumpings += 1;
 
     await fieldingRow.save();
-  }
+  };
+
+  const [battingRow, bowlingRow] = await Promise.all([
+    updateBatting(),
+    updateBowling(),
+    updateNonStrikerDismissal(),
+    updateFielding(),
+  ]);
 
   return { battingRow, bowlingRow };
 }

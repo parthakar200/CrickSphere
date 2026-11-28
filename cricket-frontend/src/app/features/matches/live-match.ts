@@ -570,7 +570,7 @@ export class LiveMatch implements OnDestroy {
       } else {
         this.manualOpeners.set(null);
         this.manualNextBatsman.set(null); // innings doc now has the real batsman ref
-        this.refresh();
+        // Note: `ball:scored` socket broadcast already calls `this.refresh()`, avoiding duplicate HTTP calls
       }
     });
   }
@@ -592,7 +592,6 @@ export class LiveMatch implements OnDestroy {
         this.manualOpeners.set(null);
         this.manualNextBowler.set(null);
         this.manualNextBatsman.set(null);
-        this.refresh();
       }
     });
   }

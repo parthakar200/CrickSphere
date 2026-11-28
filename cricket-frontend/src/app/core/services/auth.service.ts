@@ -88,11 +88,39 @@ export class AuthService {
   }
 
   restoreSessionIfPresent(): void {
-    if (this.hasValidSession() && !this.currentUserSignal()) {
-      this.loadCurrentUser().subscribe({
-        next: () => undefined,
+    const accessToken = this.tokens.getAccessToken();
+    if (!accessToken || this.currentUserSignal()) return;
+
+    if (this.isTokenExpired(accessToken)) {
+      const refreshToken = this.tokens.getRefreshToken();
+      if (!refreshToken) {
+        this.clearSession();
+        return;
+      }
+      this.refreshAccessToken().subscribe({
+        next: () => {
+          this.loadCurrentUser().subscribe({
+            next: () => undefined,
+            error: () => this.clearSession(),
+          });
+        },
         error: () => this.clearSession(),
       });
+      return;
+    }
+
+    this.loadCurrentUser().subscribe({
+      next: () => undefined,
+      error: () => this.clearSession(),
+    });
+  }
+
+  private isTokenExpired(token: string): boolean {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof payload.exp === 'number' && payload.exp * 1000 < Date.now() + 10_000;
+    } catch {
+      return false;
     }
   }
 

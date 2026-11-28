@@ -15,15 +15,17 @@
  * -----------------------------------------------------------------------
  */
 
-const { Match, Innings, Over, Ball, BattingStats, BowlingStats, FieldingStats } = require('../models');
+const { Match, Innings, Over, Ball } = require('../models');
 const ApiError = require('../utils/ApiError');
+const logger = require('../utils/logger');
 const { applyBallToStats, recomputeCareerStatsForPlayers } = require('./statsEngine');
 
 async function recordBall({ matchId, inningsId, payload, scoredByUserId }) {
-  const match = await Match.findById(matchId);
+  const [match, innings] = await Promise.all([
+    Match.findById(matchId).lean(),
+    Innings.findById(inningsId),
+  ]);
   if (!match) throw ApiError.notFound('Match not found');
-
-  const innings = await Innings.findById(inningsId);
   if (!innings) throw ApiError.notFound('Innings not found');
   if (innings.isCompleted) throw ApiError.badRequest('This innings has already been completed');
   if (String(innings.match) !== String(matchId)) {
@@ -124,7 +126,6 @@ async function recordBall({ matchId, inningsId, payload, scoredByUserId }) {
     over.isCompleted = true;
     over.isMaiden = over.runsConceded === 0;
   }
-  await over.save();
 
   // ---- Update Innings ----
   innings.totalRuns += totalRuns;
@@ -201,38 +202,39 @@ async function recordBall({ matchId, inningsId, payload, scoredByUserId }) {
     innings.currentNonStrikerBatsman = temp;
   }
 
-  await innings.save();
-
   // ---- Auto-detect innings completion (all out, full quota of overs bowled,
   // or — for a chasing team — the target has been reached) ----
-  // This does NOT auto-create the next innings or mark the Match completed — that
-  // remains an explicit admin/scorer action (POST /start-next-innings or /complete),
-  // since a Test match can also end via declaration, which only a human can decide.
   let inningsJustCompleted = false;
   const targetReached = innings.target != null && innings.totalRuns >= innings.target;
   if (innings.totalWickets >= 10 || innings.totalBalls >= maxLegalBalls || targetReached) {
     innings.isCompleted = true;
     inningsJustCompleted = true;
-    await innings.save();
   }
 
-  // ---- Stats Engine ----
+  // ---- Persist Over, Innings, and Per-Match Stats in parallel ----
   const battingTeamId = innings.battingTeam;
   const bowlingTeamId = innings.bowlingTeam;
 
-  await applyBallToStats(ball, {
-    matchId,
-    inningsId,
-    battingTeamId,
-    bowlingTeamId,
-    mode: match.mode,
-    tournamentId: match.tournament,
-  });
+  await Promise.all([
+    over.save(),
+    innings.save(),
+    applyBallToStats(ball, {
+      matchId,
+      inningsId,
+      battingTeamId,
+      bowlingTeamId,
+      mode: match.mode,
+      tournamentId: match.tournament,
+    }),
+  ]);
 
+  // Update CareerStats asynchronously so live scoring ack returns immediately
   const involvedPlayers = [striker, bowler];
   if (isWicket && ball.wicket.fielder) involvedPlayers.push(ball.wicket.fielder);
   if (isWicket && ball.wicket.playerOut) involvedPlayers.push(ball.wicket.playerOut);
-  await recomputeCareerStatsForPlayers(involvedPlayers);
+  recomputeCareerStatsForPlayers(involvedPlayers).catch((err) => {
+    logger.error(`Background career stats recompute failed: ${err.message}`);
+  });
 
   return { ball, over, innings, inningsJustCompleted };
 }
