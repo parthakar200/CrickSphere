@@ -4,6 +4,7 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { parseQueryOptions, buildPaginatedResponse } = require('../utils/queryHelpers');
 const { recomputeCareerStatsForPlayers } = require('../services/statsEngine');
+const { buildLiveScorecardPayload } = require('../services/scoringService');
 
 // POST /api/matches
 const createMatch = asyncHandler(async (req, res) => {
@@ -266,67 +267,12 @@ const startNextInnings = asyncHandler(async (req, res) => {
 
 // GET /api/matches/:id/live  -> Cricbuzz-style live scorecard payload
 const getLiveScorecard = asyncHandler(async (req, res) => {
-  const match = await Match.findById(req.params.id)
-    .populate('teamA', 'name shortName logo')
-    .populate('teamB', 'name shortName logo')
-    .populate('teamAPlayingXI', 'name role photo jerseyNumber battingStyle bowlingStyle')
-    .populate('teamBPlayingXI', 'name role photo jerseyNumber battingStyle bowlingStyle')
-    .populate({
-      path: 'innings',
-      populate: [
-        { path: 'battingTeam', select: 'name shortName logo' },
-        { path: 'bowlingTeam', select: 'name shortName logo' },
-        { path: 'currentStrikerBatsman', select: 'name' },
-        { path: 'currentNonStrikerBatsman', select: 'name' },
-        { path: 'currentBowler', select: 'name' },
-        {
-          path: 'overs',
-          populate: { path: 'balls', options: { sort: { createdAt: 1 } } },
-        },
-      ],
-    });
-
-  if (!match) throw ApiError.notFound('Match not found');
-
-  const currentInnings = match.innings[match.innings.length - 1];
-
-  let runRate = 0;
-  let requiredRunRate = null;
-  if (currentInnings && currentInnings.totalBalls > 0) {
-    const oversFaced = currentInnings.totalBalls / match.ballsPerOver;
-    runRate = Number((currentInnings.totalRuns / oversFaced).toFixed(2));
-
-    if (currentInnings.target) {
-      const ballsRemaining = match.overs * match.ballsPerOver - currentInnings.totalBalls;
-      const runsNeeded = currentInnings.target - currentInnings.totalRuns;
-      if (ballsRemaining > 0) {
-        requiredRunRate = Number(((runsNeeded / ballsRemaining) * match.ballsPerOver).toFixed(2));
-      }
-    }
-  }
-
-  const allBalls = (currentInnings?.overs || []).flatMap((o) => o.balls);
-  const recentBalls = allBalls.slice(-12);
-
-  const activePartnership = currentInnings?.partnerships.find((p) => p.isActive) || null;
-
-  const battingStats = currentInnings
-    ? await BattingStats.find({ innings: currentInnings._id })
-        .select('player runs ballsFaced fours sixes strikeRate isOut')
-        .lean()
-    : [];
+  const data = await buildLiveScorecardPayload(req.params.id);
+  if (!data) throw ApiError.notFound('Match not found');
 
   res.json({
     success: true,
-    data: {
-      match,
-      currentInnings,
-      runRate,
-      requiredRunRate,
-      recentBalls,
-      activePartnership,
-      battingStats,
-    },
+    data,
   });
 });
 

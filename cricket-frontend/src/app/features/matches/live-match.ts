@@ -47,6 +47,7 @@ export class LiveMatch implements OnDestroy {
   canScore = this.auth.isScorer;
 
   private refreshTrigger = signal(0);
+  private socketScorecard = signal<LiveScorecardData | null>(null);
   private liveData = toSignal(
     toObservable(this.refreshTrigger).pipe(
       switchMap(() => this.matchService.getLiveScorecard(this.matchId)),
@@ -54,7 +55,7 @@ export class LiveMatch implements OnDestroy {
     ),
     { initialValue: null }
   );
-  data = computed<LiveScorecardData | null>(() => this.liveData());
+  data = computed<LiveScorecardData | null>(() => this.socketScorecard() ?? this.liveData());
 
   match = computed(() => this.data()?.match ?? null);
   innings = computed(() => this.data()?.currentInnings ?? null);
@@ -472,9 +473,15 @@ export class LiveMatch implements OnDestroy {
   constructor() {
     this.socket.joinMatch(this.matchId);
 
-    this.socket.on<{ matchId: string }>('ball:scored').subscribe(() => this.refresh());
+    this.socket.on<{ matchId: string; liveScorecard?: LiveScorecardData | null }>('ball:scored').subscribe((ev) => {
+      if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
+      else this.refresh();
+    });
     this.socket.on<{ matchId: string }>('innings:completed').subscribe(() => this.refresh());
-    this.socket.on<{ matchId: string }>('ball:undone').subscribe(() => this.refresh());
+    this.socket.on<{ matchId: string; liveScorecard?: LiveScorecardData | null }>('ball:undone').subscribe((ev) => {
+      if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
+      else this.refresh();
+    });
 
     // effect(() => {
     //   const m = this.match();
@@ -520,6 +527,7 @@ export class LiveMatch implements OnDestroy {
   }
 
   private refresh(): void {
+    this.socketScorecard.set(null);
     this.refreshTrigger.update((n) => n + 1);
   }
 

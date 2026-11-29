@@ -18,7 +18,7 @@
 
 const { verifyAccessToken } = require('../utils/jwt');
 const { User } = require('../models');
-const { recordBall, rotateStrike, undoLastBall, isInningsLocked } = require('../services/scoringService');
+const { recordBall, rotateStrike, undoLastBall, isInningsLocked, buildLiveScorecardPayload } = require('../services/scoringService');
 const logger = require('../utils/logger');
 
 function registerLiveScoringHandlers(io) {
@@ -71,17 +71,20 @@ function registerLiveScoringHandlers(io) {
           scoredByUserId: socket.user._id,
         });
 
+        const liveScorecard = await buildLiveScorecardPayload(matchId);
+
         io.to(`match:${matchId}`).emit('ball:scored', {
           matchId,
           inningsId,
           ball: result.ball,
           innings: result.innings,
+          liveScorecard,
         });
         if (result.inningsJustCompleted) {
           io.to(`match:${matchId}`).emit('innings:completed', { matchId, innings: result.innings });
         }
 
-        ack?.({ success: true });
+        ack?.({ success: true, liveScorecard });
       } catch (err) {
         logger.error(`ball:record failed: ${err.message}`);
         ack?.({ success: false, message: err.message });
@@ -96,15 +99,17 @@ function registerLiveScoringHandlers(io) {
         }
 
         const result = await undoLastBall({ matchId, inningsId, scoredByUserId: socket.user._id });
+        const liveScorecard = await buildLiveScorecardPayload(matchId);
 
         io.to(`match:${matchId}`).emit('ball:undone', {
           matchId,
           inningsId,
           undoneBall: result.undoneBall,
           innings: result.innings,
+          liveScorecard,
         });
 
-        ack?.({ success: true });
+        ack?.({ success: true, liveScorecard });
       } catch (err) {
         logger.error(`ball:undo failed: ${err.message}`);
         ack?.({ success: false, message: err.message });
