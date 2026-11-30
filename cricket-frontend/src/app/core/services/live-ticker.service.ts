@@ -16,6 +16,6 @@ export class LiveTickerService {
   getLiveMatches(): Observable<Match[]> {
     return this.api
       .get<PaginatedResponse<Match>>('/matches', { status: 'live', limit: 10 })
-      .pipe(map((res) => res.data));
+      .pipe(map((res) => (res.data ?? []).filter((m) => !!m.teamA && !!m.teamB)));
   }
 }

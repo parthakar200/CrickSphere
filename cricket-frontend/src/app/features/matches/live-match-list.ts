@@ -41,7 +41,7 @@ export class LiveMatchList {
     ),
     { initialValue: null }
   );
-  liveMatches = () => this.liveMatchesResult()?.data ?? [];
+  liveMatches = () => (this.liveMatchesResult()?.data ?? []).filter((m) => !!m.teamA && !!m.teamB);
 
   private scheduledMatchesResult = toSignal(
     this.localityId$.pipe(
@@ -49,7 +49,7 @@ export class LiveMatchList {
     ),
     { initialValue: null }
   );
-  scheduledMatches = () => this.scheduledMatchesResult()?.data ?? [];
+  scheduledMatches = () => (this.scheduledMatchesResult()?.data ?? []).filter((m) => !!m.teamA && !!m.teamB);
 
   private recentlyCompletedResult = toSignal(
     this.localityId$.pipe(
