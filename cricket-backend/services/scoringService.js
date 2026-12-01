@@ -15,7 +15,7 @@
  * -----------------------------------------------------------------------
  */
 
-const { Match, Innings, Over, Ball, BattingStats } = require('../models');
+const { Match, Innings, Over, Ball, BattingStats, BowlingStats, FieldingStats } = require('../models');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
 const { applyBallToStats, recomputeCareerStatsForPlayers } = require('./statsEngine');
