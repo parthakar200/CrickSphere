@@ -3,9 +3,10 @@
   <p>The dismissed batsman can't come back in this innings.</p>
 
   <label class="next-batsman-form__field">
-    <span>Batsman</span>
+    <span>Batsman {{ eligibleRoster().length === 0 ? '(type name)' : '' }}</span>
     <input type="text"
            list="new-batsman"
+           [placeholder]="eligibleRoster().length > 0 ? 'Select or type batsman name...' : 'Enter batsman name...'"
            [value]="selectedBatsman()"
            (input)="selectedBatsman.set($any($event.target).value)"
     >
@@ -16,7 +17,7 @@
     </datalist>
   </label>
 
-  <button type="button" class="next-batsman-form__submit" [disabled]="!selectedBatsman()" (click)="confirm()">
-    Confirm Batsman
+  <button type="button" class="next-batsman-form__submit" [disabled]="!selectedBatsman().trim() || submitting()" (click)="confirm()">
+    @if (submitting()) { Saving... } @else { Confirm Batsman }
   </button>
 </div>

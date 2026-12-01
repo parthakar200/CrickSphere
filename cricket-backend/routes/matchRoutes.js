@@ -10,6 +10,7 @@ const {
   createMatchValidator,
   tossValidator,
   playingXIValidator,
+  addGuestPlayerValidator,
   idParamValidator,
 } = require('../validators/matchValidator');
 const { recordBallValidator } = require('../validators/scoringValidator');
@@ -31,6 +32,15 @@ router.patch(
   playingXIValidator,
   validate,
   matchController.setPlayingXI
+);
+
+router.post(
+  '/:id/guest-player',
+  authenticate,
+  authorize('admin', 'scorer'),
+  addGuestPlayerValidator,
+  validate,
+  matchController.addGuestPlayer
 );
 
 router.post('/:id/toss', authenticate, authorize('admin', 'scorer'), tossValidator, validate, matchController.setToss);

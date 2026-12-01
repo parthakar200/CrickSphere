@@ -1,6 +1,11 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { TeamRosterPlayer } from '../../../core/models';
 
+export interface PlayerSelection {
+  id?: string;
+  manualName?: string;
+}
+
 @Component({
   selector: 'app-opening-players-form',
   imports: [],
@@ -10,49 +15,54 @@ import { TeamRosterPlayer } from '../../../core/models';
 export class OpeningPlayersForm {
   battingRoster = input.required<TeamRosterPlayer[]>();
   bowlingRoster = input.required<TeamRosterPlayer[]>();
+  submitting = input<boolean>(false);
 
-  confirmed = output<{ striker: string; nonStriker: string; bowler: string }>();
+  confirmed = output<{ striker: PlayerSelection; nonStriker: PlayerSelection; bowler: PlayerSelection }>();
 
-  // The resolved player _id for each role — this is the real selection and
-  // is what canConfirm/confirm/the rest of the app work with.
   striker = signal('');
   nonStriker = signal('');
   bowler = signal('');
 
-  // What's actually typed/shown in each text input (the player's name).
-  // Kept separate from the id signals above so a half-typed or unmatched
-  // name never gets mistaken for a valid selection.
   strikerQuery = signal('');
   nonStrikerQuery = signal('');
   bowlerQuery = signal('');
 
   canConfirm = computed(() => {
-    const s = this.striker();
-    const ns = this.nonStriker();
-    const b = this.bowler();
-    return !!s && !!ns && !!b && s !== ns;
+    const sName = this.strikerQuery().trim();
+    const nsName = this.nonStrikerQuery().trim();
+    const bName = this.bowlerQuery().trim();
+    if (!sName || !nsName || !bName) return false;
+    if (this.striker() && this.nonStriker()) return this.striker() !== this.nonStriker();
+    return sName.toLowerCase() !== nsName.toLowerCase();
   });
 
   onStrikerInput(value: string): void {
     this.strikerQuery.set(value);
-    const match = this.battingRoster().find((p) => p.name === value);
+    const clean = value.trim().toLowerCase();
+    const match = this.battingRoster().find((p) => p.name.trim().toLowerCase() === clean);
     this.striker.set(match ? match._id : '');
   }
 
   onNonStrikerInput(value: string): void {
     this.nonStrikerQuery.set(value);
-    const match = this.battingRoster().find((p) => p.name === value);
+    const clean = value.trim().toLowerCase();
+    const match = this.battingRoster().find((p) => p.name.trim().toLowerCase() === clean);
     this.nonStriker.set(match ? match._id : '');
   }
 
   onBowlerInput(value: string): void {
     this.bowlerQuery.set(value);
-    const match = this.bowlingRoster().find((p) => p.name === value);
+    const clean = value.trim().toLowerCase();
+    const match = this.bowlingRoster().find((p) => p.name.trim().toLowerCase() === clean);
     this.bowler.set(match ? match._id : '');
   }
 
   confirm(): void {
-    if (!this.canConfirm()) return;
-    this.confirmed.emit({ striker: this.striker(), nonStriker: this.nonStriker(), bowler: this.bowler() });
+    if (!this.canConfirm() || this.submitting()) return;
+    this.confirmed.emit({
+      striker: this.striker() ? { id: this.striker() } : { manualName: this.strikerQuery().trim() },
+      nonStriker: this.nonStriker() ? { id: this.nonStriker() } : { manualName: this.nonStrikerQuery().trim() },
+      bowler: this.bowler() ? { id: this.bowler() } : { manualName: this.bowlerQuery().trim() },
+    });
   }
 }

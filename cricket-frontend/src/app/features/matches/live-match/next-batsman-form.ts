@@ -11,8 +11,9 @@ export class NextBatterForm {
   battingRoster = input.required<TeamRosterPlayer[]>();
   /** Players who can't be picked: already out this innings, or already batting at the other end. */
   excludedPlayerIds = input<string[]>([]);
+  submitting = input<boolean>(false);
 
-  confirmed = output<string>();
+  confirmed = output<{ id?: string; manualName?: string }>();
 
   selectedBatsman = signal('');
 
@@ -21,11 +22,9 @@ export class NextBatterForm {
   );
 
   confirm(): void {
-    // The datalist input holds the typed NAME, not an id — resolve it
-    // against the eligible roster so we emit an _id like every other
-    // consumer of `confirmed` expects.
-    const match = this.eligibleRoster().find((p) => p.name === this.selectedBatsman());
-    if (!match) return;
-    this.confirmed.emit(match._id);
+    const clean = this.selectedBatsman().trim();
+    if (!clean || this.submitting()) return;
+    const match = this.eligibleRoster().find((p) => p.name.trim().toLowerCase() === clean.toLowerCase());
+    this.confirmed.emit(match ? { id: match._id } : { manualName: clean });
   }
 }

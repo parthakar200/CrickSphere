@@ -43,15 +43,22 @@ export class PlayingXIForm implements OnInit {
   private selectedA = signal<Set<string>>(new Set());
   private selectedB = signal<Set<string>>(new Set());
 
+  manualA = signal(false);
+  manualB = signal(false);
+
   selectedACount = computed(() => this.selectedA().size);
   selectedBCount = computed(() => this.selectedB().size);
-  canConfirm = computed(() => this.selectedACount() > 0 && this.selectedBCount() > 0);
+  canConfirm = computed(
+    () => (this.manualA() || this.selectedACount() > 0) && (this.manualB() || this.selectedBCount() > 0)
+  );
 
   ngOnInit(): void {
     this.matchService.getEligiblePlayers(this.matchId()).subscribe({
       next: (res) => {
         this.eligibleA.set(res.data.teamA);
         this.eligibleB.set(res.data.teamB);
+        if (res.data.teamA.length === 0) this.manualA.set(true);
+        if (res.data.teamB.length === 0) this.manualB.set(true);
         this.loading.set(false);
       },
       error: () => {
@@ -59,6 +66,16 @@ export class PlayingXIForm implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  toggleManualA(): void {
+    this.manualA.update((v) => !v);
+    if (this.manualA()) this.selectedA.set(new Set());
+  }
+
+  toggleManualB(): void {
+    this.manualB.update((v) => !v);
+    if (this.manualB()) this.selectedB.set(new Set());
   }
 
   isPickedA(playerId: string): boolean {
@@ -129,8 +146,8 @@ export class PlayingXIForm implements OnInit {
   confirm(): void {
     if (!this.canConfirm()) return;
     this.confirmed.emit({
-      teamAPlayingXI: [...this.selectedA()],
-      teamBPlayingXI: [...this.selectedB()],
+      teamAPlayingXI: this.manualA() ? [] : [...this.selectedA()],
+      teamBPlayingXI: this.manualB() ? [] : [...this.selectedB()],
     });
   }
 }

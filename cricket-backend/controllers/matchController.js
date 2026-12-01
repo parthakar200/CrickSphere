@@ -1,5 +1,5 @@
 
-const { Match, Innings, Team, PointsTable, Tournament, BattingStats, BowlingStats, Player, TournamentSquad } = require('../models');
+const { Match, Innings, Team, PointsTable, Tournament, BattingStats, BowlingStats, Player, TournamentSquad, CareerStats } = require('../models');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { parseQueryOptions, buildPaginatedResponse } = require('../utils/queryHelpers');
@@ -140,7 +140,11 @@ const getEligiblePlayers = asyncHandler(async (req, res) => {
     });
   }
 
-  const allActivePlayers = await Player.find({ isActive: true, ...(req.localityId ? { locality: req.localityId } : {}) })
+  const allActivePlayers = await Player.find({
+    isActive: true,
+    isGuest: { $ne: true },
+    ...(req.localityId ? { locality: req.localityId } : {}),
+  })
     .select('name role photo jerseyNumber battingStyle bowlingStyle')
     .sort('name');
 
@@ -190,6 +194,7 @@ const setPlayingXI = asyncHandler(async (req, res) => {
 
   match.teamAPlayingXI = idsA;
   match.teamBPlayingXI = idsB;
+  match.playingXIConfirmed = true;
   await match.save();
 
   const populated = await Match.findById(match._id)
@@ -206,8 +211,8 @@ const setToss = asyncHandler(async (req, res) => {
   const match = await Match.findById(req.params.id);
   if (!match) throw ApiError.notFound('Match not found');
 
-  if (match.teamAPlayingXI.length === 0 || match.teamBPlayingXI.length === 0) {
-    throw ApiError.badRequest('Both teams\' Playing XI must be set before the toss');
+  if (!match.playingXIConfirmed && match.teamAPlayingXI.length === 0 && match.teamBPlayingXI.length === 0) {
+    throw ApiError.badRequest('Playing XI must be confirmed before the toss');
   }
 
   if (![String(match.teamA), String(match.teamB)].includes(String(winner))) {
@@ -466,12 +471,58 @@ const reopenMatch = asyncHandler(async (req, res) => {
   res.json({ success: true, data: match });
 });
 
+// POST /api/matches/:id/guest-player — create a match-scoped guest player for an opponent/visiting team
+const addGuestPlayer = asyncHandler(async (req, res) => {
+  const { name, teamId, role } = req.body;
+  const cleanName = name.trim();
+
+  const match = await Match.findById(req.params.id)
+    .populate('teamAPlayingXI', 'name role photo jerseyNumber battingStyle bowlingStyle')
+    .populate('teamBPlayingXI', 'name role photo jerseyNumber battingStyle bowlingStyle');
+  if (!match) throw ApiError.notFound('Match not found');
+
+  const isTeamA = String(match.teamA) === String(teamId);
+  const isTeamB = String(match.teamB) === String(teamId);
+  if (!isTeamA && !isTeamB) {
+    throw ApiError.badRequest('teamId does not belong to this match');
+  }
+
+  const xiList = isTeamA ? match.teamAPlayingXI : match.teamBPlayingXI;
+  const existing = xiList.find(
+    (p) => p && typeof p === 'object' && p.name.trim().toLowerCase() === cleanName.toLowerCase()
+  );
+  if (existing) {
+    return res.json({ success: true, data: existing });
+  }
+
+  const player = await Player.create({
+    name: cleanName,
+    role: role || 'all-rounder',
+    locality: null,
+    isGuest: true,
+    isActive: true,
+    createdBy: req.user._id,
+  });
+
+  await CareerStats.create({ player: player._id });
+
+  if (isTeamA) {
+    match.teamAPlayingXI.push(player._id);
+  } else {
+    match.teamBPlayingXI.push(player._id);
+  }
+  await match.save();
+
+  res.status(201).json({ success: true, data: player });
+});
+
 module.exports = {
   createMatch,
   getMatches,
   getMatchById,
   getEligiblePlayers,
   setPlayingXI,
+  addGuestPlayer,
   setToss,
   startNextInnings,
   getLiveScorecard,

@@ -3,9 +3,10 @@
   <p>The previous bowler can't bowl this over.</p>
 
   <label class="next-bowler-form__field">
-    <span>Bowler</span>
+    <span>Bowler {{ eligibleRoster().length === 0 ? '(type name)' : '' }}</span>
     <input type="text"
            list="new-bowler"
+           [placeholder]="eligibleRoster().length > 0 ? 'Select or type bowler name...' : 'Enter bowler name...'"
            [value]="selectedBowler()"
            (input)="selectedBowler.set($any($event.target).value)"
     >
@@ -16,7 +17,7 @@
     </datalist>
   </label>
 
-  <button type="button" class="next-bowler-form__submit" [disabled]="!selectedBowler()" (click)="confirm()">
-    Confirm bowler
+  <button type="button" class="next-bowler-form__submit" [disabled]="!selectedBowler().trim() || submitting()" (click)="confirm()">
+    @if (submitting()) { Saving... } @else { Confirm bowler }
   </button>
 </div>

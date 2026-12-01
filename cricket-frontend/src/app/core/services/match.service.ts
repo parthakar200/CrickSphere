@@ -57,6 +57,13 @@ export class MatchService {
     return this.api.patch<ApiResponse<Match>>(`/matches/${id}/playing-xi`, { teamAPlayingXI, teamBPlayingXI });
   }
 
+  addGuestPlayer(
+    id: string,
+    payload: { name: string; teamId: string; role?: 'batsman' | 'bowler' | 'all-rounder' | 'wicket-keeper' }
+  ): Observable<ApiResponse<import('../models').TeamRosterPlayer>> {
+    return this.api.post<ApiResponse<import('../models').TeamRosterPlayer>>(`/matches/${id}/guest-player`, payload);
+  }
+
   setToss(id: string, winner: string, decision: 'bat' | 'bowl'): Observable<ApiResponse<{ match: Match; currentInnings: Innings }>> {
     return this.api.post<ApiResponse<{ match: Match; currentInnings: Innings }>>(`/matches/${id}/toss`, {
       winner,

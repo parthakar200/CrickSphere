@@ -9,88 +9,114 @@
       <span class="material-icons">warning</span>
       <span>Couldn't load eligible players. Refresh and try again.</span>
     </div>
-  } @else if (eligibleA().length === 0 || eligibleB().length === 0) {
-    <div class="playing-xi-form__warning">
-      <span class="material-icons">warning</span>
-      <span>
-        @if (eligibleA().length === 0 && eligibleB().length === 0) {
-          Neither team has any eligible players yet.
-        } @else if (eligibleA().length === 0) {
-          {{ teamAName() }} has no eligible players yet.
-        } @else {
-          {{ teamBName() }} has no eligible players yet.
-        }
-        For a tournament match, register a squad for this team first. For a single match, add players in Admin → Players.
-      </span>
-    </div>
   } @else {
     <div class="playing-xi-form__columns">
       <div class="playing-xi-form__column">
-        <h3>{{ teamAName() }} <span class="playing-xi-form__count">{{ selectedACount() }} selected</span></h3>
-        <label class="playing-xi-form__select-all">
-  <input type="checkbox" [checked]="allVisibleSelectedA()" (change)="toggleSelectAllA()" />
-  <span>Select all</span>
-</label>
-        <input
-          type="text"
-          class="playing-xi-form__search"
-          placeholder="Search {{ teamAName() }} players..."
-          [ngModel]="searchA()"
-          [ngModelOptions]="{ standalone: true }"
-          (ngModelChange)="searchA.set($event)"
-        />
-        <div class="playing-xi-form__list">
-          @if (filteredA().length === 0) {
-            <p class="playing-xi-form__no-match">No matching players</p>
-          } @else {
-            @for (player of filteredA(); track player._id) {
-              <label class="playing-xi-form__player" [class.playing-xi-form__player--disabled]="isPickedElsewhereOfA(player._id)">
-                <input
-                  type="checkbox"
-                  [checked]="isPickedA(player._id)"
-                  [disabled]="isPickedElsewhereOfA(player._id)"
-                  (change)="toggleA(player._id)"
-                />
-                <span>{{ player.name }}</span>
-                <span class="playing-xi-form__role">{{ player.role }}</span>
-              </label>
+        <h3>
+          {{ teamAName() }}
+          <span class="playing-xi-form__count">
+            @if (manualA()) { Manual entry } @else { {{ selectedACount() }} selected }
+          </span>
+        </h3>
+
+        <label class="playing-xi-form__manual-toggle">
+          <input type="checkbox" [checked]="manualA()" (change)="toggleManualA()" />
+          <span>Away / Guest team (type names during match)</span>
+        </label>
+
+        @if (manualA()) {
+          <div class="playing-xi-form__manual-note">
+            <span class="material-icons">edit_note</span>
+            <span>Players for <strong>{{ teamAName() }}</strong> will be entered manually when choosing batsmen &amp; bowlers during the match (they won't be added to your village's Players list).</span>
+          </div>
+        } @else if (eligibleA().length === 0) {
+          <p class="playing-xi-form__no-match">No players in this village yet. Enable "Away / Guest team" above to type names during the match.</p>
+        } @else {
+          <label class="playing-xi-form__select-all">
+            <input type="checkbox" [checked]="allVisibleSelectedA()" (change)="toggleSelectAllA()" />
+            <span>Select all</span>
+          </label>
+          <input
+            type="text"
+            class="playing-xi-form__search"
+            placeholder="Search {{ teamAName() }} players..."
+            [ngModel]="searchA()"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="searchA.set($event)"
+          />
+          <div class="playing-xi-form__list">
+            @if (filteredA().length === 0) {
+              <p class="playing-xi-form__no-match">No matching players</p>
+            } @else {
+              @for (player of filteredA(); track player._id) {
+                <label class="playing-xi-form__player" [class.playing-xi-form__player--disabled]="isPickedElsewhereOfA(player._id)">
+                  <input
+                    type="checkbox"
+                    [checked]="isPickedA(player._id)"
+                    [disabled]="isPickedElsewhereOfA(player._id)"
+                    (change)="toggleA(player._id)"
+                  />
+                  <span>{{ player.name }}</span>
+                  <span class="playing-xi-form__role">{{ player.role }}</span>
+                </label>
+              }
             }
-          }
-        </div>
+          </div>
+        }
       </div>
 
       <div class="playing-xi-form__column">
-        <h3>{{ teamBName() }} <span class="playing-xi-form__count">{{ selectedBCount() }} selected</span></h3>
-        <label class="playing-xi-form__select-all">
-  <input type="checkbox" [checked]="allVisibleSelectedB()" (change)="toggleSelectAllB()" />
-  <span>Select all</span>
-</label>
-        <input
-          type="text"
-          class="playing-xi-form__search"
-          placeholder="Search {{ teamBName() }} players..."
-          [ngModel]="searchB()"
-          [ngModelOptions]="{ standalone: true }"
-          (ngModelChange)="searchB.set($event)"
-        />
-        <div class="playing-xi-form__list">
-          @if (filteredB().length === 0) {
-            <p class="playing-xi-form__no-match">No matching players</p>
-          } @else {
-            @for (player of filteredB(); track player._id) {
-              <label class="playing-xi-form__player" [class.playing-xi-form__player--disabled]="isPickedElsewhereOfB(player._id)">
-                <input
-                  type="checkbox"
-                  [checked]="isPickedB(player._id)"
-                  [disabled]="isPickedElsewhereOfB(player._id)"
-                  (change)="toggleB(player._id)"
-                />
-                <span>{{ player.name }}</span>
-                <span class="playing-xi-form__role">{{ player.role }}</span>
-              </label>
+        <h3>
+          {{ teamBName() }}
+          <span class="playing-xi-form__count">
+            @if (manualB()) { Manual entry } @else { {{ selectedBCount() }} selected }
+          </span>
+        </h3>
+
+        <label class="playing-xi-form__manual-toggle">
+          <input type="checkbox" [checked]="manualB()" (change)="toggleManualB()" />
+          <span>Away / Guest team (type names during match)</span>
+        </label>
+
+        @if (manualB()) {
+          <div class="playing-xi-form__manual-note">
+            <span class="material-icons">edit_note</span>
+            <span>Players for <strong>{{ teamBName() }}</strong> will be entered manually when choosing batsmen &amp; bowlers during the match (they won't be added to your village's Players list).</span>
+          </div>
+        } @else if (eligibleB().length === 0) {
+          <p class="playing-xi-form__no-match">No players in this village yet. Enable "Away / Guest team" above to type names during the match.</p>
+        } @else {
+          <label class="playing-xi-form__select-all">
+            <input type="checkbox" [checked]="allVisibleSelectedB()" (change)="toggleSelectAllB()" />
+            <span>Select all</span>
+          </label>
+          <input
+            type="text"
+            class="playing-xi-form__search"
+            placeholder="Search {{ teamBName() }} players..."
+            [ngModel]="searchB()"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="searchB.set($event)"
+          />
+          <div class="playing-xi-form__list">
+            @if (filteredB().length === 0) {
+              <p class="playing-xi-form__no-match">No matching players</p>
+            } @else {
+              @for (player of filteredB(); track player._id) {
+                <label class="playing-xi-form__player" [class.playing-xi-form__player--disabled]="isPickedElsewhereOfB(player._id)">
+                  <input
+                    type="checkbox"
+                    [checked]="isPickedB(player._id)"
+                    [disabled]="isPickedElsewhereOfB(player._id)"
+                    (change)="toggleB(player._id)"
+                  />
+                  <span>{{ player.name }}</span>
+                  <span class="playing-xi-form__role">{{ player.role }}</span>
+                </label>
+              }
             }
-          }
-        </div>
+          </div>
+        }
       </div>
     </div>
 

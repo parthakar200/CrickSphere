@@ -58,6 +58,7 @@ export interface Match {
    */
   teamAPlayingXI: TeamRosterPlayer[] | string[];
   teamBPlayingXI: TeamRosterPlayer[] | string[];
+  playingXIConfirmed?: boolean;
   innings: Innings[] | string[];
   currentInnings: number;
   result: {

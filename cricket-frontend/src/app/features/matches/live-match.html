@@ -98,6 +98,7 @@
               <app-opening-players-form
                 [battingRoster]="battingTeamRoster()"
                 [bowlingRoster]="bowlingTeamRoster()"
+                [submitting]="openingSubmitting()"
                 (confirmed)="confirmOpeners($event)"
               />
             } @else if (needsNextBowler()) {
@@ -105,12 +106,14 @@
                 [bowlingRoster]="bowlingTeamRoster()"
                 [previousOverBowlerId]="previousOverBowlerId()"
                 [overNumber]="currentOverNumber()"
+                [submitting]="guestPlayerSubmitting()"
                 (confirmed)="confirmNextBowler($event)"
               />
             } @else if (needsNextBatsman()){
               <app-next-batsman-form
                 [battingRoster]="battingTeamRoster()"
                 [excludedPlayerIds]="excludedBatsmanIds()"
+                [submitting]="guestPlayerSubmitting()"
                 (confirmed)="confirmNextBatsman($event)"
               />
             } @else if (currentStriker() && currentNonStriker() && currentBowler()) {

@@ -25,12 +25,19 @@ const tossValidator = [
 
 const playingXIValidator = [
   param('id').isMongoId(),
-  body('teamAPlayingXI').isArray({ min: 1 }).withMessage('teamAPlayingXI must be a non-empty array'),
+  body('teamAPlayingXI').isArray().withMessage('teamAPlayingXI must be an array'),
   body('teamAPlayingXI.*').isMongoId().withMessage('teamAPlayingXI must contain valid player IDs'),
-  body('teamBPlayingXI').isArray({ min: 1 }).withMessage('teamBPlayingXI must be a non-empty array'),
+  body('teamBPlayingXI').isArray().withMessage('teamBPlayingXI must be an array'),
   body('teamBPlayingXI.*').isMongoId().withMessage('teamBPlayingXI must contain valid player IDs'),
+];
+
+const addGuestPlayerValidator = [
+  param('id').isMongoId(),
+  body('name').trim().notEmpty().withMessage('Player name is required').isLength({ max: 100 }),
+  body('teamId').isMongoId().withMessage('teamId must be a valid team ID'),
+  body('role').optional().isIn(['batsman', 'bowler', 'all-rounder', 'wicket-keeper']),
 ];
 
 const idParamValidator = [param('id').isMongoId().withMessage('Invalid ID')];
 
-module.exports = { createMatchValidator, tossValidator, playingXIValidator, idParamValidator };
+module.exports = { createMatchValidator, tossValidator, playingXIValidator, addGuestPlayerValidator, idParamValidator };

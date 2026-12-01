@@ -12,8 +12,9 @@ export class NextBowlerForm {
   /** The bowler who bowled the over that just finished — cricket doesn't allow them to bowl consecutive overs. */
   previousOverBowlerId = input<string | null>(null);
   overNumber = input.required<number>();
+  submitting = input<boolean>(false);
 
-  confirmed = output<string>();
+  confirmed = output<{ id?: string; manualName?: string }>();
 
   selectedBowler = signal('');
 
@@ -22,11 +23,9 @@ export class NextBowlerForm {
   );
 
   confirm(): void {
-    // The datalist input holds the typed NAME, not an id — resolve it
-    // against the eligible roster before emitting, same fix as
-    // next-batsman-form.ts.
-    const match = this.eligibleRoster().find((p) => p.name === this.selectedBowler());
-    if (!match) return;
-    this.confirmed.emit(match._id);
+    const clean = this.selectedBowler().trim();
+    if (!clean || this.submitting()) return;
+    const match = this.eligibleRoster().find((p) => p.name.trim().toLowerCase() === clean.toLowerCase());
+    this.confirmed.emit(match ? { id: match._id } : { manualName: clean });
   }
 }

@@ -31,7 +31,7 @@ const createPlayer = asyncHandler(async (req, res) => {
 const getPlayers = asyncHandler(async (req, res) => {
   const { skip, limit, sort, page } = parseQueryOptions(req.query, { defaultSort: 'name' });
 
-  const filter = {};
+  const filter = { isGuest: { $ne: true } };
   if (req.query.role) filter.role = req.query.role;
   if (req.query.search) filter.$text = { $search: req.query.search };
   if (req.query.isActive !== undefined) filter.isActive = req.query.isActive === 'true';

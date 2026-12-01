@@ -12,7 +12,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { Team, TeamRosterPlayer, Innings  } from '../../core/models';
 import { Ball, LiveScorecardData, RecordBallPayload } from '../../core/models/live-match.model';
 import { TossForm } from './live-match/toss-form';
-import { OpeningPlayersForm } from './live-match/opening-players-form';
+import { OpeningPlayersForm, PlayerSelection } from './live-match/opening-players-form';
 import { NextBowlerForm } from './live-match/next-bowler-form';
 import { BallControls } from './live-match/ball-controls';
 import { ScorecardDisplay } from './live-match/scorecard-display';
@@ -92,6 +92,7 @@ export class LiveMatch implements OnDestroy {
     const m = this.match();
     if (!m) return false;
     if (m.status !== 'scheduled' && m.status !== 'toss') return false;
+    if (m.playingXIConfirmed) return false;
     return (m.teamAPlayingXI?.length ?? 0) === 0 || (m.teamBPlayingXI?.length ?? 0) === 0;
   });
 
@@ -144,8 +145,36 @@ export class LiveMatch implements OnDestroy {
     return true;
   });
 
-  confirmNextBowler(bowlerId: string): void {
-    this.manualNextBowler.set({ bowlerId, forOverNumber: this.currentOverNumber() });
+  guestPlayerSubmitting = signal(false);
+  private guestPlayersMap = signal<Record<string, TeamRosterPlayer>>({});
+
+  private async resolveOrCreatePlayer(
+    selection: PlayerSelection,
+    teamId: string,
+    role: 'batsman' | 'bowler'
+  ): Promise<string> {
+    if (selection.id) return selection.id;
+    const name = selection.manualName?.trim();
+    if (!name) throw new Error('Player name is required');
+    const res = await firstValueFrom(this.matchService.addGuestPlayer(this.matchId, { name, teamId, role }));
+    const player = res.data;
+    this.guestPlayersMap.update((map) => ({ ...map, [player._id]: player }));
+    return player._id;
+  }
+
+  async confirmNextBowler(selection: PlayerSelection): Promise<void> {
+    const inn = this.innings();
+    if (!inn) return;
+    const bowlingTeamId = typeof inn.bowlingTeam === 'string' ? inn.bowlingTeam : (inn.bowlingTeam as Team)._id;
+    this.guestPlayerSubmitting.set(true);
+    try {
+      const bowlerId = await this.resolveOrCreatePlayer(selection, bowlingTeamId, 'bowler');
+      this.manualNextBowler.set({ bowlerId, forOverNumber: this.currentOverNumber() });
+    } catch {
+      this.notifications.error('Failed to add guest bowler');
+    } finally {
+      this.guestPlayerSubmitting.set(false);
+    }
   }
 
   /**
@@ -223,8 +252,19 @@ export class LiveMatch implements OnDestroy {
     return [...ids];
   });
 
-  confirmNextBatsman(batsmanId: string): void {
-    this.manualNextBatsman.set(batsmanId);
+  async confirmNextBatsman(selection: PlayerSelection): Promise<void> {
+    const inn = this.innings();
+    if (!inn) return;
+    const battingTeamId = typeof inn.battingTeam === 'string' ? inn.battingTeam : (inn.battingTeam as Team)._id;
+    this.guestPlayerSubmitting.set(true);
+    try {
+      const batsmanId = await this.resolveOrCreatePlayer(selection, battingTeamId, 'batsman');
+      this.manualNextBatsman.set(batsmanId);
+    } catch {
+      this.notifications.error('Failed to add guest batsman');
+    } finally {
+      this.guestPlayerSubmitting.set(false);
+    }
   }
 
   currentStriker = computed(() => {
@@ -330,9 +370,13 @@ export class LiveMatch implements OnDestroy {
   playerNameMap = computed<Record<string, string>>(() => {
     const m = this.match();
     const map: Record<string, string> = {};
-    if (!m) return map;
-    for (const p of [...this.xiPlayers(m.teamAPlayingXI), ...this.xiPlayers(m.teamBPlayingXI)]) {
-      map[p._id] = p.name;
+    if (m) {
+      for (const p of [...this.xiPlayers(m.teamAPlayingXI), ...this.xiPlayers(m.teamBPlayingXI)]) {
+        map[p._id] = p.name;
+      }
+    }
+    for (const [id, p] of Object.entries(this.guestPlayersMap())) {
+      map[id] = p.name;
     }
     return map;
   });
@@ -545,8 +589,29 @@ export class LiveMatch implements OnDestroy {
       });
   }
 
-  confirmOpeners(payload: { striker: string; nonStriker: string; bowler: string }): void {
-    this.manualOpeners.set(payload);
+  async confirmOpeners(payload: {
+    striker: PlayerSelection;
+    nonStriker: PlayerSelection;
+    bowler: PlayerSelection;
+  }): Promise<void> {
+    const inn = this.innings();
+    if (!inn) return;
+    const battingTeamId = typeof inn.battingTeam === 'string' ? inn.battingTeam : (inn.battingTeam as Team)._id;
+    const bowlingTeamId = typeof inn.bowlingTeam === 'string' ? inn.bowlingTeam : (inn.bowlingTeam as Team)._id;
+
+    this.openingSubmitting.set(true);
+    try {
+      const [striker, nonStriker, bowler] = await Promise.all([
+        this.resolveOrCreatePlayer(payload.striker, battingTeamId, 'batsman'),
+        this.resolveOrCreatePlayer(payload.nonStriker, battingTeamId, 'batsman'),
+        this.resolveOrCreatePlayer(payload.bowler, bowlingTeamId, 'bowler'),
+      ]);
+      this.manualOpeners.set({ striker, nonStriker, bowler });
+    } catch {
+      this.notifications.error('Failed to add guest player(s)');
+    } finally {
+      this.openingSubmitting.set(false);
+    }
   }
 
   private async emitScoringEvent<TPayload>(

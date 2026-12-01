@@ -36,6 +36,7 @@ const matchSchema = new Schema(
 
     teamAPlayingXI: [{ type: Schema.Types.ObjectId, ref: 'Player' }],
     teamBPlayingXI: [{ type: Schema.Types.ObjectId, ref: 'Player' }],
+    playingXIConfirmed: { type: Boolean, default: false },
 
     result: {
       winner: { type: Schema.Types.ObjectId, ref: 'Team', default: null },
