@@ -26,6 +26,16 @@
       <a [routerLink]="['/matches', m._id, 'live']" class="match-detail__live-link">
         <span class="material-icons">sensors</span> Go to live scoring
       </a>
+    } @else if (m.status === 'completed') {
+      <button
+        type="button"
+        class="match-detail__download-btn"
+        [disabled]="downloadingPdf()"
+        (click)="downloadScorecardPdf()"
+      >
+        <span class="material-icons">picture_as_pdf</span>
+        {{ downloadingPdf() ? 'Generating PDF...' : 'Download Scorecard (PDF)' }}
+      </button>
     }
 
     @if (innings().length === 0) {
