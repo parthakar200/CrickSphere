@@ -103,6 +103,7 @@ export interface Innings {
   currentStrikerBatsman?: { _id: string; name: string } | string | null;
   currentNonStrikerBatsman?: { _id: string; name: string } | string | null;
   currentBowler?: { _id: string; name: string } | string | null;
+  bowlerSetForOverNumber?: number;
   overs: Over[] | string[];
   fallOfWickets: Array<{
     wicketNumber: number;

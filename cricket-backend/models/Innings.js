@@ -52,6 +52,7 @@ const inningsSchema = new Schema(
     currentStrikerBatsman: { type: Schema.Types.ObjectId, ref: 'Player', default: null },
     currentNonStrikerBatsman: { type: Schema.Types.ObjectId, ref: 'Player', default: null },
     currentBowler: { type: Schema.Types.ObjectId, ref: 'Player', default: null },
+    bowlerSetForOverNumber: { type: Number, default: 0 },
 
     fallOfWickets: [fallOfWicketSchema],
     partnerships: [partnershipSchema],

@@ -140,6 +140,7 @@ export class LiveMatch implements OnDestroy {
     if (!inn || !match || inn.totalBalls === 0) return false;
     const overJustCompleted = inn.totalBalls % match.ballsPerOver === 0;
     if (!overJustCompleted) return false;
+    if (inn.bowlerSetForOverNumber === this.currentOverNumber()) return false;
 
     const manual = this.manualNextBowler();
     if (manual && manual.forOverNumber === this.currentOverNumber()) return false;
@@ -167,11 +168,18 @@ export class LiveMatch implements OnDestroy {
     const inn = this.innings();
     if (!inn) return;
     const bowlingTeamId = typeof inn.bowlingTeam === 'string' ? inn.bowlingTeam : (inn.bowlingTeam as Team)._id;
+    const overNum = this.currentOverNumber();
     this.guestPlayerSubmitting.set(true);
     try {
       const bowlerId = await this.resolveOrCreatePlayer(selection, bowlingTeamId, 'bowler');
-      this.manualNextBowler.set({ bowlerId, forOverNumber: this.currentOverNumber() });
+      this.manualNextBowler.set({ bowlerId, forOverNumber: overNum });
       this.persistPendingSelections();
+      void this.emitScoringEvent('innings:setPlayers', {
+        matchId: this.matchId,
+        inningsId: inn._id,
+        bowler: bowlerId,
+        bowlerSetForOverNumber: overNum,
+      });
     } catch {
       this.notifications.error('Failed to add guest bowler');
     } finally {
@@ -258,11 +266,21 @@ export class LiveMatch implements OnDestroy {
     const inn = this.innings();
     if (!inn) return;
     const battingTeamId = typeof inn.battingTeam === 'string' ? inn.battingTeam : (inn.battingTeam as Team)._id;
+    const vacant = this.vacantBattingPosition();
     this.guestPlayerSubmitting.set(true);
     try {
       const batsmanId = await this.resolveOrCreatePlayer(selection, battingTeamId, 'batsman');
       this.manualNextBatsman.set(batsmanId);
       this.persistPendingSelections();
+      const playerPatch =
+        vacant === 'striker'
+          ? { striker: batsmanId }
+          : { nonStriker: batsmanId };
+      void this.emitScoringEvent('innings:setPlayers', {
+        matchId: this.matchId,
+        inningsId: inn._id,
+        ...playerPatch,
+      });
     } catch {
       this.notifications.error('Failed to add guest batsman');
     } finally {
@@ -596,6 +614,10 @@ export class LiveMatch implements OnDestroy {
       if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
       else this.refresh();
     });
+    this.socket.on<{ matchId: string; inningsId: string; liveScorecard?: LiveScorecardData | null }>('players:updated').subscribe((ev) => {
+      if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
+      else this.refresh();
+    });
 
     // effect(() => {
     //   const m = this.match();
@@ -678,6 +700,14 @@ export class LiveMatch implements OnDestroy {
       ]);
       this.manualOpeners.set({ striker, nonStriker, bowler });
       this.persistPendingSelections();
+      void this.emitScoringEvent('innings:setPlayers', {
+        matchId: this.matchId,
+        inningsId: inn._id,
+        striker,
+        nonStriker,
+        bowler,
+        bowlerSetForOverNumber: 1,
+      });
     } catch {
       this.notifications.error('Failed to add guest player(s)');
     } finally {

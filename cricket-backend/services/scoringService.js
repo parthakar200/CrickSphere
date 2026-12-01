@@ -183,6 +183,7 @@ async function recordBall({ matchId, inningsId, payload, scoredByUserId }) {
   innings.currentStrikerBatsman = striker;
   innings.currentNonStrikerBatsman = nonStriker;
   innings.currentBowler = bowler;
+  innings.bowlerSetForOverNumber = overNumber;
 
   // ---- Automatic strike rotation ----
   // Runs that move the batsmen between ends: runs off the bat, plus byes/leg-byes
@@ -358,6 +359,7 @@ async function undoLastBall({ matchId, inningsId, scoredByUserId }) {
     innings.currentStrikerBatsman = null;
     innings.currentNonStrikerBatsman = null;
     innings.currentBowler = null;
+    innings.bowlerSetForOverNumber = 0;
     innings.isCompleted = false; // must be false or recordBall() will reject every replayed ball
     await innings.save();
 
@@ -456,4 +458,15 @@ async function buildLiveScorecardPayload(matchId) {
   };
 }
 
-module.exports = { recordBall, rotateStrike, undoLastBall, isInningsLocked, buildLiveScorecardPayload };
+async function setActivePlayers({ inningsId, striker, nonStriker, bowler, bowlerSetForOverNumber }) {
+  const innings = await Innings.findById(inningsId);
+  if (!innings) throw ApiError.notFound('Innings not found');
+  if (striker !== undefined) innings.currentStrikerBatsman = striker;
+  if (nonStriker !== undefined) innings.currentNonStrikerBatsman = nonStriker;
+  if (bowler !== undefined) innings.currentBowler = bowler;
+  if (bowlerSetForOverNumber !== undefined) innings.bowlerSetForOverNumber = bowlerSetForOverNumber;
+  await innings.save();
+  return innings;
+}
+
+module.exports = { recordBall, rotateStrike, setActivePlayers, undoLastBall, isInningsLocked, buildLiveScorecardPayload };

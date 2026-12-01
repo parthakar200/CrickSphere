@@ -18,7 +18,7 @@
 
 const { verifyAccessToken } = require('../utils/jwt');
 const { User } = require('../models');
-const { recordBall, rotateStrike, undoLastBall, isInningsLocked, buildLiveScorecardPayload } = require('../services/scoringService');
+const { recordBall, rotateStrike, setActivePlayers, undoLastBall, isInningsLocked, buildLiveScorecardPayload } = require('../services/scoringService');
 const logger = require('../utils/logger');
 
 function registerLiveScoringHandlers(io) {
@@ -129,6 +129,25 @@ function registerLiveScoringHandlers(io) {
         io.to(`match:${matchId}`).emit('strike:rotated', { inningsId, innings, liveScorecard });
         ack?.({ success: true, liveScorecard });
       } catch (err) {
+        ack?.({ success: false, message: err.message });
+      }
+    });
+
+    // Persist selected openers / next batsman / next bowler so viewers see them immediately
+    socket.on('innings:setPlayers', async ({ matchId, inningsId, striker, nonStriker, bowler, bowlerSetForOverNumber }, ack) => {
+      try {
+        if (!socket.user || !['admin', 'scorer'].includes(socket.user.role)) {
+          return ack?.({ success: false, message: 'Not authorized to update players' });
+        }
+        if (isInningsLocked(inningsId)) {
+          return ack?.({ success: false, message: 'An undo is in progress for this innings — try again in a moment' });
+        }
+        await setActivePlayers({ inningsId, striker, nonStriker, bowler, bowlerSetForOverNumber });
+        const liveScorecard = await buildLiveScorecardPayload(matchId);
+        io.to(`match:${matchId}`).emit('players:updated', { matchId, inningsId, liveScorecard });
+        ack?.({ success: true, liveScorecard });
+      } catch (err) {
+        logger.error(`innings:setPlayers failed: ${err.message}`);
         ack?.({ success: false, message: err.message });
       }
     });
