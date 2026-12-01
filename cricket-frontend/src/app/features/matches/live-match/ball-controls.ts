@@ -65,11 +65,13 @@ export class BallControls {
   extraRunsValue = signal(1); // used for 'bye' / 'leg-bye' / 'wide' (total) and 'no-ball' (penalty only)
   isWicket = signal(false);
   dismissalType = signal<DismissalType>('bowled');
+  playerOutIsNonStriker = signal(false); // for run-out style dismissals at the non-striker's end
   fielderId = signal<string>('');
 
   dismissalTypes = DISMISSAL_TYPES;
   extraOptions: ExtraType[] = ['wide', 'no-ball', 'bye', 'leg-bye'];
   needsFielder = computed(() => FIELDER_DISMISSALS.includes(this.dismissalType()));
+  isRunOutStyle = computed(() => this.dismissalType() === 'run-out');
   isNoBall = computed(() => this.selectedExtra() === 'no-ball');
   needsByeStyleRuns = computed(() => ['bye', 'leg-bye', 'wide'].includes(this.selectedExtra()));
 
@@ -96,6 +98,7 @@ export class BallControls {
   toggleWicket(): void {
     this.isWicket.update((v) => !v);
     if (!this.isWicket()) {
+      this.playerOutIsNonStriker.set(false);
       this.fielderId.set('');
     }
   }
@@ -120,7 +123,7 @@ export class BallControls {
     if (this.isWicket()) {
       payload.wicket = {
         dismissalType: this.dismissalType(),
-        playerOut: this.striker()._id,
+        playerOut: this.isRunOutStyle() && this.playerOutIsNonStriker() ? this.nonStriker()._id : this.striker()._id,
         fielder: this.needsFielder() ? this.fielderId() || undefined : undefined,
         bowlerCredited: !NON_BOWLER_DISMISSALS.includes(this.dismissalType()),
       };
@@ -136,6 +139,7 @@ export class BallControls {
     this.extraRunsValue.set(1);
     this.isWicket.set(false);
     this.dismissalType.set('bowled');
+    this.playerOutIsNonStriker.set(false);
     this.fielderId.set('');
   }
 }

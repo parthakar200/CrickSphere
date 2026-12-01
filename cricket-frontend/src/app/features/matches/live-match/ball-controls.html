@@ -89,6 +89,13 @@
         </select>
       </label>
 
+      @if (isRunOutStyle()) {
+        <label class="ball-controls__checkbox">
+          <input type="checkbox" [checked]="playerOutIsNonStriker()" (change)="playerOutIsNonStriker.set($any($event.target).checked)" />
+          Non-striker is the one run out (not the striker)
+        </label>
+      }
+
       @if (needsFielder()) {
         <label class="ball-controls__field">
           <span>Fielder</span>
