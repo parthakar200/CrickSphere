@@ -126,69 +126,99 @@ export class MatchDetail {
 
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
       const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 14;
+      const contentWidth = pageWidth - marginX * 2;
 
-      // Title banner
+      // Top dark header banner with electric-blue bottom accent
       doc.setFillColor(15, 23, 42);
-      doc.rect(0, 0, pageWidth, 34, 'F');
+      doc.rect(0, 0, pageWidth, 38, 'F');
+      doc.setFillColor(59, 130, 246);
+      doc.rect(0, 38, pageWidth, 1.2, 'F');
+
+      doc.setTextColor(148, 163, 184);
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.text('CRICKSPHERE  |  OFFICIAL MATCH SCORECARD', marginX, 10);
+
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(16);
       doc.setFont('helvetica', 'bold');
-      doc.text(m.name || 'Match Scorecard', 14, 14);
+      doc.text(m.name || 'Match Scorecard', marginX, 18.5);
 
-      doc.setFontSize(9.5);
+      doc.setFontSize(9);
       doc.setFont('helvetica', 'normal');
-      const dateStr = m.scheduledAt || m.createdAt ? new Date(m.scheduledAt || m.createdAt!).toLocaleString() : '';
+      doc.setTextColor(203, 213, 225);
+      const dateStr =
+        m.scheduledAt || m.createdAt
+          ? new Date(m.scheduledAt || m.createdAt!).toLocaleString('en-US', {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })
+          : '';
       const metaParts = [
         `${this.teamName(m.teamA)} vs ${this.teamName(m.teamB)}`,
         `${m.matchType} (${m.overs} overs)`,
         m.venue || '',
         dateStr,
       ].filter(Boolean);
-      doc.text(metaParts.join('  •  '), 14, 21);
+      doc.text(metaParts.join('  |  '), marginX, 25.5);
 
       const res = this.resultText();
       if (res) {
         doc.setTextColor(52, 211, 153);
+        doc.setFontSize(10);
         doc.setFont('helvetica', 'bold');
-        doc.text(`Result: ${res}`, 14, 28);
+        doc.text(`Result: ${res}`, marginX, 33);
       }
 
-      let cursorY = 42;
+      let cursorY = 47;
+
+      const alignNumericHeadersAndCells = (numericColIndices: number[]) => (data: any) => {
+        if (numericColIndices.includes(data.column.index)) {
+          data.cell.styles.halign = 'center';
+        }
+      };
 
       for (const inn of this.innings()) {
-        if (cursorY > 250) {
+        if (cursorY > 240) {
           doc.addPage();
           cursorY = 18;
         }
 
-        // Innings header bar
+        // Innings header card with left accent bar
         doc.setFillColor(241, 245, 249);
-        doc.rect(14, cursorY, pageWidth - 28, 9, 'F');
+        doc.rect(marginX, cursorY, contentWidth, 10, 'F');
+        doc.setFillColor(59, 130, 246);
+        doc.rect(marginX, cursorY, 2.2, 10, 'F');
+
         doc.setTextColor(15, 23, 42);
         doc.setFontSize(11);
         doc.setFont('helvetica', 'bold');
-        doc.text(this.teamName(inn.battingTeam).toUpperCase(), 17, cursorY + 6.2);
+        doc.text(this.teamName(inn.battingTeam).toUpperCase(), marginX + 5, cursorY + 6.7);
+        doc.setTextColor(30, 64, 175);
         doc.text(
-          `${inn.totalRuns}/${inn.totalWickets} (${inn.totalOvers.toFixed(1)} ov)`,
-          pageWidth - 17,
-          cursorY + 6.2,
+          `${inn.totalRuns}/${inn.totalWickets}  (${inn.totalOvers.toFixed(1)} ov)`,
+          pageWidth - marginX - 3,
+          cursorY + 6.7,
           { align: 'right' }
         );
-        cursorY += 12;
+        cursorY += 12.5;
 
         if (this.didNotBat(inn)) {
-          doc.setFontSize(9.5);
+          doc.setFontSize(9);
           doc.setFont('helvetica', 'italic');
           doc.setTextColor(100, 116, 139);
-          doc.text('No balls recorded for this innings.', 14, cursorY + 4);
+          doc.text('No balls recorded for this innings.', marginX, cursorY + 4);
           cursorY += 12;
           continue;
         }
 
-        // Batting table
+        // Batting table (contentWidth = 182mm: 52 + 54 + 14 + 14 + 14 + 14 + 20 = 182mm)
         autoTable(doc, {
           startY: cursorY,
-          margin: { left: 14, right: 14 },
+          margin: { left: marginX, right: marginX },
+          tableWidth: contentWidth,
           head: [['Batting', 'Dismissal', 'R', 'B', '4s', '6s', 'SR']],
           body: inn.battingStats.map((row) => [
             row.player?.name || 'Unknown',
@@ -197,17 +227,34 @@ export class MatchDetail {
             String(row.ballsFaced),
             String(row.fours),
             String(row.sixes),
-            String(row.strikeRate),
+            Number(row.strikeRate ?? 0).toFixed(1).replace(/\.0$/, ''),
           ]),
-          styles: { fontSize: 8.5, cellPadding: 2.5 },
-          headStyles: { fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold' },
-          columnStyles: {
-            2: { halign: 'right' },
-            3: { halign: 'right' },
-            4: { halign: 'right' },
-            5: { halign: 'right' },
-            6: { halign: 'right' },
+          theme: 'striped',
+          styles: {
+            fontSize: 8.5,
+            cellPadding: { top: 2.6, bottom: 2.6, left: 3, right: 3 },
+            textColor: [30, 41, 59],
+            lineColor: [226, 232, 240],
+            lineWidth: 0.1,
           },
+          headStyles: {
+            fillColor: [30, 41, 59],
+            textColor: 255,
+            fontStyle: 'bold',
+          },
+          alternateRowStyles: {
+            fillColor: [248, 250, 252],
+          },
+          columnStyles: {
+            0: { cellWidth: 52, fontStyle: 'bold' },
+            1: { cellWidth: 54, textColor: [71, 85, 105] },
+            2: { cellWidth: 14, fontStyle: 'bold' },
+            3: { cellWidth: 14 },
+            4: { cellWidth: 14 },
+            5: { cellWidth: 14 },
+            6: { cellWidth: 20 },
+          },
+          didParseCell: alignNumericHeadersAndCells([2, 3, 4, 5, 6]),
         });
 
         cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
@@ -215,19 +262,21 @@ export class MatchDetail {
         const totalExtras =
           inn.extras.wides + inn.extras.noBalls + inn.extras.byes + inn.extras.legByes + inn.extras.penalty;
         doc.setFontSize(8.5);
-        doc.setFont('helvetica', 'normal');
+        doc.setFont('helvetica', 'bold');
         doc.setTextColor(71, 85, 105);
         doc.text(
-          `Extras: ${totalExtras} (wd ${inn.extras.wides}, nb ${inn.extras.noBalls}, b ${inn.extras.byes}, lb ${inn.extras.legByes})`,
-          14,
+          `Extras: ${totalExtras}  (wd ${inn.extras.wides}, nb ${inn.extras.noBalls}, b ${inn.extras.byes}, lb ${inn.extras.legByes})`,
+          marginX,
           cursorY
         );
         cursorY += 5;
 
         if (inn.bowlingStats.length > 0) {
+          // Bowling table (contentWidth = 182mm: 92 + 16 + 16 + 18 + 16 + 24 = 182mm)
           autoTable(doc, {
             startY: cursorY,
-            margin: { left: 14, right: 14 },
+            margin: { left: marginX, right: marginX },
+            tableWidth: contentWidth,
             head: [['Bowling', 'O', 'M', 'R', 'W', 'Econ']],
             body: inn.bowlingStats.map((row) => [
               row.player?.name || 'Unknown',
@@ -235,22 +284,49 @@ export class MatchDetail {
               String(row.maidens),
               String(row.runsConceded),
               String(row.wickets),
-              String(row.economy),
+              Number(row.economy ?? 0).toFixed(2).replace(/\.00$/, ''),
             ]),
-            styles: { fontSize: 8.5, cellPadding: 2.5 },
-            headStyles: { fillColor: [51, 65, 85], textColor: 255, fontStyle: 'bold' },
-            columnStyles: {
-              1: { halign: 'right' },
-              2: { halign: 'right' },
-              3: { halign: 'right' },
-              4: { halign: 'right' },
-              5: { halign: 'right' },
+            theme: 'striped',
+            styles: {
+              fontSize: 8.5,
+              cellPadding: { top: 2.6, bottom: 2.6, left: 3, right: 3 },
+              textColor: [30, 41, 59],
+              lineColor: [226, 232, 240],
+              lineWidth: 0.1,
             },
+            headStyles: {
+              fillColor: [51, 65, 85],
+              textColor: 255,
+              fontStyle: 'bold',
+            },
+            alternateRowStyles: {
+              fillColor: [248, 250, 252],
+            },
+            columnStyles: {
+              0: { cellWidth: 92, fontStyle: 'bold' },
+              1: { cellWidth: 16 },
+              2: { cellWidth: 16 },
+              3: { cellWidth: 18 },
+              4: { cellWidth: 16, fontStyle: 'bold' },
+              5: { cellWidth: 24 },
+            },
+            didParseCell: alignNumericHeadersAndCells([1, 2, 3, 4, 5]),
           });
-          cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
+          cursorY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 12;
         } else {
-          cursorY += 6;
+          cursorY += 8;
         }
+      }
+
+      // Subtle footer on all pages
+      const pageCount = doc.getNumberOfPages();
+      for (let p = 1; p <= pageCount; p++) {
+        doc.setPage(p);
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(148, 163, 184);
+        doc.text('CrickSphere — Village & Tournament Cricket Scoring', marginX, pageHeight - 8);
+        doc.text(`Page ${p} of ${pageCount}`, pageWidth - marginX, pageHeight - 8, { align: 'right' });
       }
 
       const safeTitle = (m.name || 'match').replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '').toLowerCase();
