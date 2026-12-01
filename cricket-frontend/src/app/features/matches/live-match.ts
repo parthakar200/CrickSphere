@@ -171,6 +171,7 @@ export class LiveMatch implements OnDestroy {
     try {
       const bowlerId = await this.resolveOrCreatePlayer(selection, bowlingTeamId, 'bowler');
       this.manualNextBowler.set({ bowlerId, forOverNumber: this.currentOverNumber() });
+      this.persistPendingSelections();
     } catch {
       this.notifications.error('Failed to add guest bowler');
     } finally {
@@ -261,6 +262,7 @@ export class LiveMatch implements OnDestroy {
     try {
       const batsmanId = await this.resolveOrCreatePlayer(selection, battingTeamId, 'batsman');
       this.manualNextBatsman.set(batsmanId);
+      this.persistPendingSelections();
     } catch {
       this.notifications.error('Failed to add guest batsman');
     } finally {
@@ -515,8 +517,71 @@ export class LiveMatch implements OnDestroy {
     return null;
   });
 
+  private restoredForInningsKey = '';
+
+  private pendingStorageKey(): string {
+    return `cricsphere_pending_${this.matchId}`;
+  }
+
+  private persistPendingSelections(): void {
+    const inn = this.innings();
+    if (!inn) return;
+    try {
+      sessionStorage.setItem(
+        this.pendingStorageKey(),
+        JSON.stringify({
+          inningsId: inn._id,
+          totalBalls: inn.totalBalls,
+          totalWickets: inn.totalWickets,
+          manualOpeners: this.manualOpeners(),
+          manualNextBowler: this.manualNextBowler(),
+          manualNextBatsman: this.manualNextBatsman(),
+        })
+      );
+    } catch {
+      // Ignore storage quota/private mode errors
+    }
+  }
+
+  private clearPendingSelections(): void {
+    try {
+      sessionStorage.removeItem(this.pendingStorageKey());
+    } catch {
+      // Ignore
+    }
+  }
+
   constructor() {
     this.socket.joinMatch(this.matchId);
+
+    // Restore pending opener / next-batsman / next-bowler selections if user navigated away before recording a ball
+    effect(() => {
+      const inn = this.innings();
+      const overNum = this.currentOverNumber();
+      if (!inn) return;
+      const key = `${inn._id}:${inn.totalBalls}:${inn.totalWickets}`;
+      if (this.restoredForInningsKey === key) return;
+      this.restoredForInningsKey = key;
+
+      try {
+        const raw = sessionStorage.getItem(this.pendingStorageKey());
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (
+          saved.inningsId === inn._id &&
+          saved.totalBalls === inn.totalBalls &&
+          saved.totalWickets === inn.totalWickets
+        ) {
+          if (saved.manualOpeners) this.manualOpeners.set(saved.manualOpeners);
+          if (saved.manualNextBowler && saved.manualNextBowler.forOverNumber === overNum) {
+            this.manualNextBowler.set(saved.manualNextBowler);
+          }
+          if (saved.manualNextBatsman) this.manualNextBatsman.set(saved.manualNextBatsman);
+        }
+      } catch {
+        // Ignore invalid JSON
+      }
+    });
 
     this.socket.on<{ matchId: string; liveScorecard?: LiveScorecardData | null }>('ball:scored').subscribe((ev) => {
       if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
@@ -612,6 +677,7 @@ export class LiveMatch implements OnDestroy {
         this.resolveOrCreatePlayer(payload.bowler, bowlingTeamId, 'bowler'),
       ]);
       this.manualOpeners.set({ striker, nonStriker, bowler });
+      this.persistPendingSelections();
     } catch {
       this.notifications.error('Failed to add guest player(s)');
     } finally {
@@ -648,6 +714,7 @@ export class LiveMatch implements OnDestroy {
       } else {
         this.manualOpeners.set(null);
         this.manualNextBatsman.set(null); // innings doc now has the real batsman ref
+        this.clearPendingSelections();
         // Note: `ball:scored` socket broadcast already calls `this.refresh()`, avoiding duplicate HTTP calls
       }
     });
@@ -657,6 +724,7 @@ export class LiveMatch implements OnDestroy {
     const manual = this.manualOpeners();
     if (manual) {
       this.manualOpeners.set({ ...manual, striker: manual.nonStriker, nonStriker: manual.striker });
+      this.persistPendingSelections();
       return;
     }
 
@@ -689,6 +757,7 @@ export class LiveMatch implements OnDestroy {
         this.manualOpeners.set(null);
         this.manualNextBowler.set(null);
         this.manualNextBatsman.set(null);
+        this.clearPendingSelections();
       }
     });
   }
@@ -703,6 +772,7 @@ export class LiveMatch implements OnDestroy {
           this.notifications.success('Next innings started');
           this.manualOpeners.set(null);
           this.manualNextBatsman.set(null);
+          this.clearPendingSelections();
           this.refresh();
         },
         error: () => undefined,
