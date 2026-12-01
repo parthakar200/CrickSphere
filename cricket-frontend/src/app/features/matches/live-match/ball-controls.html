@@ -1,6 +1,18 @@
 <div class="ball-controls card-flat">
   <div class="ball-controls__current">
-    <span><strong>{{ striker().name }}*</strong> &amp; {{ nonStriker().name }}</span>
+    <div class="ball-controls__batsmen-row">
+      <span><strong>{{ striker().name }}*</strong> &amp; {{ nonStriker().name }}</span>
+      <button
+        type="button"
+        class="ball-controls__swap-btn"
+        [disabled]="swapping() || submitting()"
+        (click)="swapStrike.emit()"
+        title="Swap striker and non-striker"
+      >
+        <span class="material-icons">swap_horiz</span>
+        {{ swapping() ? 'Swapping...' : 'Swap' }}
+      </button>
+    </div>
     <span class="ball-controls__bowler">Bowler: <strong>{{ bowler().name }}</strong></span>
   </div>
 
@@ -41,7 +53,15 @@
 
   @if (needsByeStyleRuns() || isNoBall()) {
     <div class="ball-controls__section">
-      <span class="ball-controls__label">{{ isNoBall() ? 'No-ball penalty' : 'Extra runs' }}</span>
+      <span class="ball-controls__label">
+        {{
+          isNoBall()
+            ? 'No-ball penalty'
+            : selectedExtra() === 'wide'
+            ? 'Total runs on wide (1 wd + extra as byes)'
+            : 'Extra runs'
+        }}
+      </span>
       <input
         type="number"
         class="ball-controls__extra-input"
@@ -68,13 +88,6 @@
           }
         </select>
       </label>
-
-      @if (isRunOutStyle()) {
-        <label class="ball-controls__checkbox">
-          <input type="checkbox" [checked]="playerOutIsNonStriker()" (change)="playerOutIsNonStriker.set($any($event.target).checked)" />
-          Non-striker is the one run out (not the striker)
-        </label>
-      }
 
       @if (needsFielder()) {
         <label class="ball-controls__field">

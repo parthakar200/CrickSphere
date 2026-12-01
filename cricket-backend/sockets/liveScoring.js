@@ -125,8 +125,9 @@ function registerLiveScoringHandlers(io) {
           return ack?.({ success: false, message: 'An undo is in progress for this innings — try again in a moment' });
         }
         const innings = await rotateStrike(inningsId);
-        io.to(`match:${matchId}`).emit('strike:rotated', { inningsId, innings });
-        ack?.({ success: true });
+        const liveScorecard = await buildLiveScorecardPayload(matchId);
+        io.to(`match:${matchId}`).emit('strike:rotated', { inningsId, innings, liveScorecard });
+        ack?.({ success: true, liveScorecard });
       } catch (err) {
         ack?.({ success: false, message: err.message });
       }

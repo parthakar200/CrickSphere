@@ -117,7 +117,7 @@ async function applyBallToStats(ball, context) {
       bowlingRow.ballsBowled += 1;
       if (ball.totalRuns === 0) bowlingRow.dotBalls += 1;
     }
-    if (ball.extra.type === 'wide') bowlingRow.wides += ball.extra.runs;
+    if (ball.extra.type === 'wide') bowlingRow.wides += ball.extra.runs >= 1 ? 1 : 0;
     if (ball.extra.type === 'no-ball') bowlingRow.noBalls += ball.extra.runs;
 
     const runsAgainstBowler =

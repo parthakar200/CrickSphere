@@ -72,6 +72,7 @@ export class LiveMatch implements OnDestroy {
   tossSubmitting = signal(false);
   openingSubmitting = signal(false);
   ballSubmitting = signal(false);
+  swapSubmitting = signal(false);
   startingNextInnings = signal(false);
 
   needsOpeningPlayers = computed(() => {
@@ -526,6 +527,10 @@ export class LiveMatch implements OnDestroy {
       if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
       else this.refresh();
     });
+    this.socket.on<{ inningsId: string; liveScorecard?: LiveScorecardData | null }>('strike:rotated').subscribe((ev) => {
+      if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
+      else this.refresh();
+    });
 
     // effect(() => {
     //   const m = this.match();
@@ -644,6 +649,25 @@ export class LiveMatch implements OnDestroy {
         this.manualOpeners.set(null);
         this.manualNextBatsman.set(null); // innings doc now has the real batsman ref
         // Note: `ball:scored` socket broadcast already calls `this.refresh()`, avoiding duplicate HTTP calls
+      }
+    });
+  }
+
+  swapBatsmen(): void {
+    const manual = this.manualOpeners();
+    if (manual) {
+      this.manualOpeners.set({ ...manual, striker: manual.nonStriker, nonStriker: manual.striker });
+      return;
+    }
+
+    const inningsId = this.innings()?._id;
+    if (!inningsId) return;
+
+    this.swapSubmitting.set(true);
+    this.emitScoringEvent('strike:rotate', { matchId: this.matchId, inningsId }).then((ack) => {
+      this.swapSubmitting.set(false);
+      if (!ack.success) {
+        this.notifications.error(ack.message || 'Failed to swap batsmen');
       }
     });
   }

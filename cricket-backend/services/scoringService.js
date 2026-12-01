@@ -134,7 +134,12 @@ async function recordBall({ matchId, inningsId, payload, scoredByUserId }) {
     (Math.floor(innings.totalBalls / match.ballsPerOver) + (innings.totalBalls % match.ballsPerOver) / 10).toFixed(1)
   );
 
-  if (extraType === 'wide') innings.extras.wides += extraRuns;
+  if (extraType === 'wide') {
+    innings.extras.wides += extraRuns >= 1 ? 1 : 0;
+    if (extraRuns > 1) {
+      innings.extras.byes += extraRuns - 1;
+    }
+  }
   if (extraType === 'no-ball') innings.extras.noBalls += extraRuns;
   if (extraType === 'bye') innings.extras.byes += extraRuns;
   if (extraType === 'leg-bye') innings.extras.legByes += extraRuns;
@@ -184,7 +189,12 @@ async function recordBall({ matchId, inningsId, payload, scoredByUserId }) {
   // (the batsmen still run for those). Wides/no-ball-extra-runs alone do not move
   // the batsmen (only any runs actually run on a no-ball, captured in runsScored, do).
   const runsThatRotateStrike =
-    runsScored + (extraType === 'bye' || extraType === 'leg-bye' ? extraRuns : 0);
+    runsScored +
+    (extraType === 'bye' || extraType === 'leg-bye'
+      ? extraRuns
+      : extraType === 'wide' && extraRuns > 1
+      ? extraRuns - 1
+      : 0);
   const oddRunsRotate = runsThatRotateStrike % 2 === 1;
   const overJustCompleted = isLegal && ballNumberInOver >= match.ballsPerOver;
 

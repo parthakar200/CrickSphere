@@ -124,7 +124,9 @@
                 [battingRoster]="battingTeamRoster()"
                 [bowlingRoster]="bowlingTeamRoster()"
                 [submitting]="ballSubmitting()"
+                [swapping]="swapSubmitting()"
                 (ballSubmit)="recordBall($event)"
+                (swapStrike)="swapBatsmen()"
               />
             }
           </div>
