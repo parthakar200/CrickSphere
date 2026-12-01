@@ -4,6 +4,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, switchMap, tap } from 'rxjs';
 import { PlayerService } from '../../core/services/player.service';
 import { LocalityService } from '../../core/services/locality.service';
+import { AuthService } from '../../core/services/auth.service';
 import { Player } from '../../core/models';
 
 @Component({
@@ -15,6 +16,7 @@ import { Player } from '../../core/models';
 export class PlayerBrowseList {
   private playerService = inject(PlayerService);
   private localityService = inject(LocalityService);
+  readonly auth = inject(AuthService);
 
   searchTerm = signal('');
   roleFilter = signal<'' | Player['role']>('');

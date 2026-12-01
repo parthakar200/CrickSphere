@@ -94,7 +94,73 @@
         </ul>
       }
 
-      <h4 class="font-display">Add teams</h4>
+      <div class="match-form__team-header">
+        <h4 class="font-display">Add teams</h4>
+        <button
+          type="button"
+          class="match-form__add-team-btn"
+          [class.match-form__add-team-btn--active]="showNewTeam()"
+          (click)="toggleNewTeam()"
+        >
+          <span class="material-icons">{{ showNewTeam() ? 'close' : 'add' }}</span>
+          {{ showNewTeam() ? 'Cancel' : 'Create new team' }}
+        </button>
+      </div>
+
+      @if (showNewTeam()) {
+        <div class="match-form__inline-team">
+          <div class="match-form__inline-team-title">
+            <span class="material-icons">shield</span>
+            <span>Create new team for this tournament</span>
+          </div>
+          <div class="admin-form__row">
+            <div class="match-form__inline-field">
+              <label>Team name *</label>
+              <input
+                type="text"
+                placeholder="e.g. Kudei Superstars"
+                [ngModel]="newTeamName()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="newTeamName.set($event)"
+              />
+            </div>
+            <div class="match-form__inline-field">
+              <label>Short name * <small>(max 6 chars)</small></label>
+              <input
+                type="text"
+                placeholder="e.g. KSS"
+                maxlength="6"
+                [ngModel]="newTeamShortName()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="newTeamShortName.set($event)"
+              />
+            </div>
+          </div>
+          <div class="match-form__inline-field">
+            <label>Home ground (optional)</label>
+            <input
+              type="text"
+              placeholder="e.g. Kudei Padia"
+              [ngModel]="newTeamGround()"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="newTeamGround.set($event)"
+            />
+          </div>
+          @if (newTeamError()) {
+            <small class="admin-form__error">{{ newTeamError() }}</small>
+          }
+          <button
+            type="button"
+            class="match-form__inline-submit"
+            [disabled]="creatingTeam()"
+            (click)="createNewTeam()"
+          >
+            @if (creatingTeam()) { <span class="admin-form__spinner"></span> }
+            Create &amp; add to tournament
+          </button>
+        </div>
+      }
+
       <div class="tournament-teams__picker">
         @for (team of allTeams(); track team._id) {
           @if (!isTeamAlreadyAdded(team._id)) {

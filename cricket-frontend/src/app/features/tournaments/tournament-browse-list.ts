@@ -5,6 +5,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, switchMap, tap } from 'rxjs';
 import { TournamentService } from '../../core/services/tournament.service';
 import { LocalityService } from '../../core/services/locality.service';
+import { AuthService } from '../../core/services/auth.service';
 import { Tournament } from '../../core/models';
 
 export type TournamentTab = 'upcoming' | 'completed' | 'all';
@@ -18,6 +19,7 @@ export type TournamentTab = 'upcoming' | 'completed' | 'all';
 export class TournamentBrowseList {
   private tournamentService = inject(TournamentService);
   private localityService = inject(LocalityService);
+  readonly auth = inject(AuthService);
 
   activeTab = signal<TournamentTab>('upcoming');
   isLoading = signal(true);

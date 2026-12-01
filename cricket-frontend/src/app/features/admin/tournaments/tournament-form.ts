@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, finalize, of } from 'rxjs';
 import { TournamentService } from '../../../core/services/tournament.service';
 import { TeamService } from '../../../core/services/team.service';
@@ -13,7 +12,7 @@ const MATCH_TYPES: MatchType[] = ['T20', 'ODI', 'Test', 'Custom'];
 
 @Component({
   selector: 'app-tournament-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink],
   templateUrl: './tournament-form.html',
   styleUrl: '../admin-shared.scss',
 })
@@ -34,16 +33,17 @@ export class TournamentForm {
   formats = FORMATS;
   matchTypes = MATCH_TYPES;
 
-  // Only relevant in edit mode — lets an admin attach existing teams to an
-  // already-created tournament. New tournaments are created team-less and
-  // teams are added afterward (mirrors the backend's separate
-  // POST /tournaments/:id/teams endpoint).
-  private allTeamsResult = toSignal(this.teamService.list({ limit: 100 }).pipe(catchError(() => of(null))), {
-    initialValue: null,
-  });
-  allTeams = () => this.allTeamsResult()?.data ?? [];
+  allTeams = signal<Team[]>([]);
   selectedTeamIds = signal<Set<string>>(new Set());
   addingTeams = signal(false);
+
+  // Inline team creation inside edit tournament
+  showNewTeam = signal(false);
+  newTeamName = signal('');
+  newTeamShortName = signal('');
+  newTeamGround = signal('');
+  creatingTeam = signal(false);
+  newTeamError = signal('');
 
   currentTeams = signal<Team[]>([]);
 
@@ -60,6 +60,9 @@ export class TournamentForm {
 
   constructor() {
     if (this.isEditMode() && this.tournamentId) {
+      this.teamService.list({ limit: 200 }).pipe(catchError(() => of(null))).subscribe((res) => {
+        this.allTeams.set(res?.data ?? []);
+      });
       this.loadingExisting.set(true);
       this.tournamentService.getById(this.tournamentId).subscribe({
         next: (res) => {
@@ -110,6 +113,56 @@ export class TournamentForm {
           this.selectedTeamIds.set(new Set());
         },
         error: () => undefined,
+      });
+  }
+
+  toggleNewTeam(): void {
+    this.showNewTeam.update((v) => !v);
+    if (!this.showNewTeam()) {
+      this.newTeamName.set('');
+      this.newTeamShortName.set('');
+      this.newTeamGround.set('');
+      this.newTeamError.set('');
+    }
+  }
+
+  createNewTeam(): void {
+    const name = this.newTeamName().trim();
+    const shortName = this.newTeamShortName().trim().toUpperCase();
+    if (!name || !shortName) {
+      this.newTeamError.set('Team name and short name are required.');
+      return;
+    }
+    if (shortName.length > 6) {
+      this.newTeamError.set('Short name must be 6 characters or fewer.');
+      return;
+    }
+    if (!this.tournamentId) return;
+
+    this.creatingTeam.set(true);
+    this.newTeamError.set('');
+    this.teamService
+      .create({
+        name,
+        shortName,
+        homeGround: this.newTeamGround().trim() || undefined,
+        tournament: this.tournamentId,
+      })
+      .pipe(finalize(() => this.creatingTeam.set(false)))
+      .subscribe({
+        next: (res) => {
+          const team = res.data;
+          this.allTeams.update((list) => [...list, team]);
+          this.currentTeams.update((list) => [...list, team]);
+          this.notifications.success(`Team "${team.name}" created and added to tournament`);
+          this.showNewTeam.set(false);
+          this.newTeamName.set('');
+          this.newTeamShortName.set('');
+          this.newTeamGround.set('');
+        },
+        error: (err) => {
+          this.newTeamError.set(err?.error?.message ?? 'Failed to create team.');
+        },
       });
   }
 

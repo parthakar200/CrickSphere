@@ -57,6 +57,11 @@
           No tournaments registered yet.
         }
       </p>
+      @if (auth.isAdmin()) {
+        <a routerLink="/admin/tournaments/new" class="app-empty-state__cta">
+          <span class="material-icons">add</span> Create tournament
+        </a>
+      }
     </div>
   } @else {
     <div class="tournament-browse__grid">

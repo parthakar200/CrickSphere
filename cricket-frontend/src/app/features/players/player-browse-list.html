@@ -33,6 +33,11 @@
       <span class="material-icons">sports_cricket</span>
       <h3>No data available</h3>
       <p>No players found for this selection.</p>
+      @if (auth.isAdmin()) {
+        <a routerLink="/admin/players/new" class="app-empty-state__cta">
+          <span class="material-icons">add</span> Create player
+        </a>
+      }
     </div>
   } @else {
     <div class="player-browse__grid">

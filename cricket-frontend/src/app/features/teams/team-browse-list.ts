@@ -4,6 +4,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of, switchMap, tap } from 'rxjs';
 import { TeamService } from '../../core/services/team.service';
 import { LocalityService } from '../../core/services/locality.service';
+import { AuthService } from '../../core/services/auth.service';
 import { Team } from '../../core/models';
 
 @Component({
@@ -15,6 +16,7 @@ import { Team } from '../../core/models';
 export class TeamBrowseList {
   private teamService = inject(TeamService);
   private localityService = inject(LocalityService);
+  readonly auth = inject(AuthService);
 
   isLoading = signal(true);
   private localityId$ = toObservable(this.localityService.selectedLocalityId);

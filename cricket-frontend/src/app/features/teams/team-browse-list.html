@@ -48,6 +48,11 @@
       <span class="material-icons">groups</span>
       <h3>No data available</h3>
       <p>No teams found for this village.</p>
+      @if (auth.isAdmin()) {
+        <a routerLink="/admin/teams/new" class="app-empty-state__cta">
+          <span class="material-icons">add</span> Create team
+        </a>
+      }
     </div>
   } @else {
 

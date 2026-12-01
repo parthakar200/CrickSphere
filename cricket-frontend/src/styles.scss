@@ -273,6 +273,30 @@ body {
   }
 }
 
+.app-empty-state__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--radius-control);
+  background: var(--color-electric);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: opacity 0.15s ease;
+
+  .material-icons {
+    font-size: 18px;
+    color: #fff;
+  }
+
+  &:hover {
+    opacity: 0.92;
+  }
+}
+
 @keyframes app-spin {
   to { transform: rotate(360deg); }
 }
