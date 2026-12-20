@@ -114,6 +114,7 @@ async function reset() {
       Team.deleteMany({}),
       Player.deleteMany({}),
       CareerStats.deleteMany({}),
+      Locality.updateMany({}, { $set: { lastAuctionSyncedAt: null } }),
     ]);
     console.log('Done! All tournament and match data removed. Villages & user logins preserved.');
   } else if (mode === '--all') {
