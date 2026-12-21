@@ -9,6 +9,7 @@ import { TeamRosterPlayer } from '../../../core/models';
 })
 export class NextBowlerForm {
   bowlingRoster = input.required<TeamRosterPlayer[]>();
+  villagePlayers = input<TeamRosterPlayer[]>([]);
   /** The bowler who bowled the over that just finished — cricket doesn't allow them to bowl consecutive overs. */
   previousOverBowlerId = input<string | null>(null);
   overNumber = input.required<number>();
@@ -17,10 +18,26 @@ export class NextBowlerForm {
   confirmed = output<{ id?: string; manualName?: string }>();
 
   selectedBowler = signal('');
+  dropdownOpen = signal(false);
 
-  eligibleRoster = computed(() =>
-    this.bowlingRoster().filter((p) => p._id !== this.previousOverBowlerId())
-  );
+  eligibleRoster = computed(() => {
+    const roster = this.bowlingRoster();
+    const seen = new Set(roster.map((p) => p._id));
+    const merged = [...roster, ...this.villagePlayers().filter((p) => !seen.has(p._id))];
+    return merged.filter((p) => p._id !== this.previousOverBowlerId());
+  });
+
+  suggestions = computed(() => {
+    const q = this.selectedBowler().trim().toLowerCase();
+    return this.eligibleRoster()
+      .filter((p) => !q || p.name.toLowerCase().includes(q))
+      .slice(0, 8);
+  });
+
+  pickBowler(player: TeamRosterPlayer): void {
+    this.selectedBowler.set(player.name);
+    this.dropdownOpen.set(false);
+  }
 
   confirm(): void {
     const clean = this.selectedBowler().trim();

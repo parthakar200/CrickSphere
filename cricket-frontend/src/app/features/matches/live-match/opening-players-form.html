@@ -4,51 +4,77 @@
 
   <label class="opening-form__field">
     <span>Striker {{ battingRoster().length === 0 ? '(type name)' : '' }}</span>
-    <input type="text"
-            list="striker-options"
-            [placeholder]="battingRoster().length > 0 ? 'Select or type striker name...' : 'Enter striker name...'"
-            [value]="strikerQuery()"
-            (input)="onStrikerInput($any($event.target).value)"
-    >
-    <datalist id="striker-options">
-      @for(player of battingRoster(); track player._id){
-        @if (player._id !== nonStriker()) {
-          <option [value]="player.name">{{ player.name }}</option>
-        }
+    <div class="player-suggest-wrap">
+      <input
+        type="text"
+        autocomplete="off"
+        [placeholder]="battingRoster().length > 0 ? 'Select or type striker name...' : 'Enter striker name...'"
+        [value]="strikerQuery()"
+        (focus)="activeField.set('striker')"
+        (blur)="activeField() === 'striker' && activeField.set(null)"
+        (input)="onStrikerInput($any($event.target).value); activeField.set('striker')"
+      />
+      @if (activeField() === 'striker' && strikerSuggestions().length > 0) {
+        <div class="player-suggest-list">
+          @for (player of strikerSuggestions(); track player._id) {
+            <button type="button" class="player-suggest-item" (mousedown)="$event.preventDefault(); pickPlayer('striker', player)">
+              <span>{{ player.name }}</span>
+              <span class="player-suggest-role">{{ player.role }}</span>
+            </button>
+          }
+        </div>
       }
-    </datalist>
+    </div>
   </label>
 
   <label class="opening-form__field">
     <span>Non-striker {{ battingRoster().length === 0 ? '(type name)' : '' }}</span>
-    <input type="text"
-            list="non-striker-options"
-            [placeholder]="battingRoster().length > 0 ? 'Select or type non-striker name...' : 'Enter non-striker name...'"
-            [value]="nonStrikerQuery()"
-            (input)="onNonStrikerInput($any($event.target).value)"
-    >
-    <datalist id="non-striker-options">
-      @for(player of battingRoster(); track player._id){
-        @if (player._id !== striker()) {
-          <option [value]="player.name">{{ player.name }}</option>
-        }
+    <div class="player-suggest-wrap">
+      <input
+        type="text"
+        autocomplete="off"
+        [placeholder]="battingRoster().length > 0 ? 'Select or type non-striker name...' : 'Enter non-striker name...'"
+        [value]="nonStrikerQuery()"
+        (focus)="activeField.set('nonStriker')"
+        (blur)="activeField() === 'nonStriker' && activeField.set(null)"
+        (input)="onNonStrikerInput($any($event.target).value); activeField.set('nonStriker')"
+      />
+      @if (activeField() === 'nonStriker' && nonStrikerSuggestions().length > 0) {
+        <div class="player-suggest-list">
+          @for (player of nonStrikerSuggestions(); track player._id) {
+            <button type="button" class="player-suggest-item" (mousedown)="$event.preventDefault(); pickPlayer('nonStriker', player)">
+              <span>{{ player.name }}</span>
+              <span class="player-suggest-role">{{ player.role }}</span>
+            </button>
+          }
+        </div>
       }
-    </datalist>
+    </div>
   </label>
 
   <label class="opening-form__field">
     <span>Opening bowler {{ bowlingRoster().length === 0 ? '(type name)' : '' }}</span>
-    <input type="text"
-            list="bowler-option"
-            [placeholder]="bowlingRoster().length > 0 ? 'Select or type bowler name...' : 'Enter bowler name...'"
-            [value]="bowlerQuery()"
-            (input)="onBowlerInput($any($event.target).value)"
-    >
-    <datalist id="bowler-option">
-      @for(player of bowlingRoster(); track player._id){
-          <option [value]="player.name">{{ player.name }}</option>
+    <div class="player-suggest-wrap">
+      <input
+        type="text"
+        autocomplete="off"
+        [placeholder]="bowlingRoster().length > 0 ? 'Select or type bowler name...' : 'Enter bowler name...'"
+        [value]="bowlerQuery()"
+        (focus)="activeField.set('bowler')"
+        (blur)="activeField() === 'bowler' && activeField.set(null)"
+        (input)="onBowlerInput($any($event.target).value); activeField.set('bowler')"
+      />
+      @if (activeField() === 'bowler' && bowlerSuggestions().length > 0) {
+        <div class="player-suggest-list">
+          @for (player of bowlerSuggestions(); track player._id) {
+            <button type="button" class="player-suggest-item" (mousedown)="$event.preventDefault(); pickPlayer('bowler', player)">
+              <span>{{ player.name }}</span>
+              <span class="player-suggest-role">{{ player.role }}</span>
+            </button>
+          }
+        </div>
       }
-    </datalist>
+    </div>
   </label>
 
   <button type="button" class="opening-form__submit" [disabled]="!canConfirm() || submitting()" (click)="confirm()">

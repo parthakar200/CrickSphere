@@ -4,8 +4,9 @@ import { Component, OnDestroy, computed, effect, inject, signal } from '@angular
 import { DatePipe, Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, finalize, firstValueFrom, of, switchMap } from 'rxjs';
+import { catchError, finalize, firstValueFrom, map, of, switchMap } from 'rxjs';
 import { MatchService } from '../../core/services/match.service';
+import { PlayerService } from '../../core/services/player.service';
 import { SocketService } from '../../core/services/socket.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -29,6 +30,7 @@ export class LiveMatch implements OnDestroy {
   private location = inject(Location);
   private router = inject(Router);
   private matchService = inject(MatchService);
+  private playerService = inject(PlayerService);
   private socket = inject(SocketService);
   private auth = inject(AuthService);
   private notifications = inject(NotificationService);
@@ -82,16 +84,29 @@ export class LiveMatch implements OnDestroy {
   retireInputName = signal('');
   retireSubmitting = signal(false);
 
+  villagePlayers = toSignal(
+    this.playerService.list({ limit: 200 }).pipe(
+      map((res) => (res.data ?? []) as unknown as TeamRosterPlayer[]),
+      catchError(() => of([] as TeamRosterPlayer[]))
+    ),
+    { initialValue: [] as TeamRosterPlayer[] }
+  );
+
+  private mergeWithVillagePlayers(roster: TeamRosterPlayer[]): TeamRosterPlayer[] {
+    const seen = new Set(roster.map((p) => p._id));
+    return [...roster, ...this.villagePlayers().filter((p) => !seen.has(p._id))];
+  }
+
   availableRetireBatsmen = computed(() => {
     const excluded = new Set(this.excludedBatsmanIds());
     if (this.currentStriker()?._id) excluded.add(this.currentStriker()!._id);
     if (this.currentNonStriker()?._id) excluded.add(this.currentNonStriker()!._id);
-    return this.battingTeamRoster().filter((p) => !excluded.has(p._id));
+    return this.mergeWithVillagePlayers(this.battingTeamRoster()).filter((p) => !excluded.has(p._id));
   });
 
   availableRetireBowlers = computed(() => {
     const currentId = this.currentBowler()?._id;
-    return this.bowlingTeamRoster().filter((p) => p._id !== currentId);
+    return this.mergeWithVillagePlayers(this.bowlingTeamRoster()).filter((p) => p._id !== currentId);
   });
 
   needsOpeningPlayers = computed(() => {

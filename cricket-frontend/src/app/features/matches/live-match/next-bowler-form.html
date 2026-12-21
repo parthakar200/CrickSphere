@@ -4,17 +4,27 @@
 
   <label class="next-bowler-form__field">
     <span>Bowler {{ eligibleRoster().length === 0 ? '(type name)' : '' }}</span>
-    <input type="text"
-           list="new-bowler"
-           [placeholder]="eligibleRoster().length > 0 ? 'Select or type bowler name...' : 'Enter bowler name...'"
-           [value]="selectedBowler()"
-           (input)="selectedBowler.set($any($event.target).value)"
-    >
-    <datalist id="new-bowler">
-      @for (player of eligibleRoster(); track player._id) {
-        <option [value]="player.name">{{ player.name }}</option>
+    <div class="player-suggest-wrap">
+      <input
+        type="text"
+        autocomplete="off"
+        [placeholder]="eligibleRoster().length > 0 ? 'Select or type bowler name...' : 'Enter bowler name...'"
+        [value]="selectedBowler()"
+        (focus)="dropdownOpen.set(true)"
+        (blur)="dropdownOpen.set(false)"
+        (input)="selectedBowler.set($any($event.target).value); dropdownOpen.set(true)"
+      />
+      @if (dropdownOpen() && suggestions().length > 0) {
+        <div class="player-suggest-list">
+          @for (player of suggestions(); track player._id) {
+            <button type="button" class="player-suggest-item" (mousedown)="$event.preventDefault(); pickBowler(player)">
+              <span>{{ player.name }}</span>
+              <span class="player-suggest-role">{{ player.role }}</span>
+            </button>
+          }
+        </div>
       }
-    </datalist>
+    </div>
   </label>
 
   <button type="button" class="next-bowler-form__submit" [disabled]="!selectedBowler().trim() || submitting()" (click)="confirm()">

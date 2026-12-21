@@ -300,3 +300,50 @@ body {
 @keyframes app-spin {
   to { transform: rotate(360deg); }
 }
+
+.player-suggest-wrap {
+  position: relative;
+}
+
+.player-suggest-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 185px;
+  overflow-y: auto;
+  background: var(--color-surface-raised, #1e293b);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem;
+}
+
+.player-suggest-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-electric-soft);
+  }
+
+  .player-suggest-role {
+    font-size: 0.72rem;
+    color: var(--color-text-secondary);
+    text-transform: capitalize;
+  }
+}

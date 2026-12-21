@@ -4,17 +4,27 @@
 
   <label class="next-batsman-form__field">
     <span>Batsman {{ eligibleRoster().length === 0 ? '(type name)' : '' }}</span>
-    <input type="text"
-           list="new-batsman"
-           [placeholder]="eligibleRoster().length > 0 ? 'Select or type batsman name...' : 'Enter batsman name...'"
-           [value]="selectedBatsman()"
-           (input)="selectedBatsman.set($any($event.target).value)"
-    >
-    <datalist id="new-batsman">
-      @for (player of eligibleRoster(); track player._id) {
-        <option [value]="player.name">{{ player.name }}</option>
+    <div class="player-suggest-wrap">
+      <input
+        type="text"
+        autocomplete="off"
+        [placeholder]="eligibleRoster().length > 0 ? 'Select or type batsman name...' : 'Enter batsman name...'"
+        [value]="selectedBatsman()"
+        (focus)="dropdownOpen.set(true)"
+        (blur)="dropdownOpen.set(false)"
+        (input)="selectedBatsman.set($any($event.target).value); dropdownOpen.set(true)"
+      />
+      @if (dropdownOpen() && suggestions().length > 0) {
+        <div class="player-suggest-list">
+          @for (player of suggestions(); track player._id) {
+            <button type="button" class="player-suggest-item" (mousedown)="$event.preventDefault(); pickBatsman(player)">
+              <span>{{ player.name }}</span>
+              <span class="player-suggest-role">{{ player.role }}</span>
+            </button>
+          }
+        </div>
       }
-    </datalist>
+    </div>
   </label>
 
   <button type="button" class="next-batsman-form__submit" [disabled]="!selectedBatsman().trim() || submitting()" (click)="confirm()">

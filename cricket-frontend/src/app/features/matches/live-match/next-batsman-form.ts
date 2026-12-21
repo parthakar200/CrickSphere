@@ -9,6 +9,7 @@ import { TeamRosterPlayer } from '../../../core/models';
 })
 export class NextBatterForm {
   battingRoster = input.required<TeamRosterPlayer[]>();
+  villagePlayers = input<TeamRosterPlayer[]>([]);
   /** Players who can't be picked: already out this innings, or already batting at the other end. */
   excludedPlayerIds = input<string[]>([]);
   submitting = input<boolean>(false);
@@ -16,10 +17,26 @@ export class NextBatterForm {
   confirmed = output<{ id?: string; manualName?: string }>();
 
   selectedBatsman = signal('');
+  dropdownOpen = signal(false);
 
-  eligibleRoster = computed(() =>
-    this.battingRoster().filter((p) => !this.excludedPlayerIds().includes(p._id))
-  );
+  eligibleRoster = computed(() => {
+    const roster = this.battingRoster();
+    const seen = new Set(roster.map((p) => p._id));
+    const merged = [...roster, ...this.villagePlayers().filter((p) => !seen.has(p._id))];
+    return merged.filter((p) => !this.excludedPlayerIds().includes(p._id));
+  });
+
+  suggestions = computed(() => {
+    const q = this.selectedBatsman().trim().toLowerCase();
+    return this.eligibleRoster()
+      .filter((p) => !q || p.name.toLowerCase().includes(q))
+      .slice(0, 8);
+  });
+
+  pickBatsman(player: TeamRosterPlayer): void {
+    this.selectedBatsman.set(player.name);
+    this.dropdownOpen.set(false);
+  }
 
   confirm(): void {
     const clean = this.selectedBatsman().trim();
