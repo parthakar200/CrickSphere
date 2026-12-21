@@ -443,10 +443,19 @@ export class LiveMatch implements OnDestroy {
    */
   playerNameMap = computed<Record<string, string>>(() => {
     const m = this.match();
+    const inn = this.innings();
     const map: Record<string, string> = {};
+    for (const p of this.villagePlayers()) {
+      map[p._id] = p.name;
+    }
     if (m) {
       for (const p of [...this.xiPlayers(m.teamAPlayingXI), ...this.xiPlayers(m.teamBPlayingXI)]) {
         map[p._id] = p.name;
+      }
+    }
+    if (inn) {
+      for (const ref of [inn.currentStrikerBatsman, inn.currentNonStrikerBatsman, inn.currentBowler]) {
+        if (ref && typeof ref !== 'string') map[ref._id] = ref.name;
       }
     }
     for (const [id, p] of Object.entries(this.guestPlayersMap())) {
@@ -929,6 +938,7 @@ export class LiveMatch implements OnDestroy {
           this.manualOpeners.set({ ...manual, bowler: newBowlerId });
           this.persistPendingSelections();
         }
+        this.manualNextBowler.set({ bowlerId: newBowlerId, forOverNumber: this.currentOverNumber() });
 
         await this.emitScoringEvent('innings:setPlayers', {
           matchId: this.matchId,
