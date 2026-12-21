@@ -127,6 +127,95 @@
                 (confirmed)="confirmNextBatsman($event)"
               />
             } @else if (currentStriker() && currentNonStriker() && currentBowler()) {
+              <div class="live-match__retire-row">
+                <button
+                  type="button"
+                  class="live-match__retire-btn"
+                  [class.live-match__retire-btn--active]="retireMode() === 'batsman'"
+                  (click)="openRetirePanel('batsman')"
+                >
+                  <span class="material-icons">healing</span>
+                  Retire hurt (Batsman)
+                </button>
+                <button
+                  type="button"
+                  class="live-match__retire-btn"
+                  [class.live-match__retire-btn--active]="retireMode() === 'bowler'"
+                  (click)="openRetirePanel('bowler')"
+                >
+                  <span class="material-icons">personal_injury</span>
+                  Change bowler (Injury)
+                </button>
+              </div>
+
+              @if (retireMode() !== 'none') {
+                <div class="live-match__retire-card card-flat">
+                  @if (retireMode() === 'batsman') {
+                    <h4>Retire hurt — choose incoming batsman</h4>
+                    <p class="live-match__retire-hint">The retired batsman is not out and can return to bat later.</p>
+                    <div class="live-match__retire-slots">
+                      <button
+                        type="button"
+                        class="retire-slot-btn"
+                        [class.retire-slot-btn--active]="retireSlot() === 'striker'"
+                        (click)="retireSlot.set('striker')"
+                      >
+                        Retire {{ currentStriker()!.name }}* (Striker)
+                      </button>
+                      <button
+                        type="button"
+                        class="retire-slot-btn"
+                        [class.retire-slot-btn--active]="retireSlot() === 'nonStriker'"
+                        (click)="retireSlot.set('nonStriker')"
+                      >
+                        Retire {{ currentNonStriker()!.name }} (Non-striker)
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      list="retire-batsman-options"
+                      class="live-match__retire-input"
+                      placeholder="Select or type incoming batsman name..."
+                      [value]="retireInputName()"
+                      (input)="retireInputName.set($any($event.target).value)"
+                    />
+                    <datalist id="retire-batsman-options">
+                      @for (p of availableRetireBatsmen(); track p._id) {
+                        <option [value]="p.name">{{ p.name }}</option>
+                      }
+                    </datalist>
+                  } @else {
+                    <h4>Bowler injury — choose replacement bowler</h4>
+                    <p class="live-match__retire-hint">The previous bowler can return to bowl in a later over.</p>
+                    <input
+                      type="text"
+                      list="retire-bowler-options"
+                      class="live-match__retire-input"
+                      placeholder="Select or type replacement bowler name..."
+                      [value]="retireInputName()"
+                      (input)="retireInputName.set($any($event.target).value)"
+                    />
+                    <datalist id="retire-bowler-options">
+                      @for (p of availableRetireBowlers(); track p._id) {
+                        <option [value]="p.name">{{ p.name }}</option>
+                      }
+                    </datalist>
+                  }
+
+                  <div class="live-match__retire-actions">
+                    <button
+                      type="button"
+                      class="retire-confirm-btn"
+                      [disabled]="!retireInputName().trim() || retireSubmitting()"
+                      (click)="confirmRetireReplacement()"
+                    >
+                      {{ retireSubmitting() ? 'Updating...' : 'Confirm replacement' }}
+                    </button>
+                    <button type="button" class="retire-cancel-btn" (click)="retireMode.set('none')">Cancel</button>
+                  </div>
+                </div>
+              }
+
               <app-ball-controls
                 [striker]="currentStriker()!"
                 [nonStriker]="currentNonStriker()!"

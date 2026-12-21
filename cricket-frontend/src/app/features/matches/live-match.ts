@@ -76,6 +76,24 @@ export class LiveMatch implements OnDestroy {
   endingInnings = signal(false);
   startingNextInnings = signal(false);
 
+  // Retired hurt (batsman / bowler) inline replacement state
+  retireMode = signal<'none' | 'batsman' | 'bowler'>('none');
+  retireSlot = signal<'striker' | 'nonStriker'>('striker');
+  retireInputName = signal('');
+  retireSubmitting = signal(false);
+
+  availableRetireBatsmen = computed(() => {
+    const excluded = new Set(this.excludedBatsmanIds());
+    if (this.currentStriker()?._id) excluded.add(this.currentStriker()!._id);
+    if (this.currentNonStriker()?._id) excluded.add(this.currentNonStriker()!._id);
+    return this.battingTeamRoster().filter((p) => !excluded.has(p._id));
+  });
+
+  availableRetireBowlers = computed(() => {
+    const currentId = this.currentBowler()?._id;
+    return this.bowlingTeamRoster().filter((p) => p._id !== currentId);
+  });
+
   needsOpeningPlayers = computed(() => {
     const inn = this.innings();
     const hasBackendOpeners = !!inn?.currentStrikerBatsman && !!inn?.currentNonStrikerBatsman;
@@ -813,6 +831,76 @@ export class LiveMatch implements OnDestroy {
         },
         error: () => undefined,
       });
+  }
+
+  openRetirePanel(mode: 'batsman' | 'bowler'): void {
+    this.retireMode.set(this.retireMode() === mode ? 'none' : mode);
+    this.retireSlot.set('striker');
+    this.retireInputName.set('');
+  }
+
+  async confirmRetireReplacement(): Promise<void> {
+    const mode = this.retireMode();
+    const cleanName = this.retireInputName().trim();
+    const inn = this.innings();
+    if (mode === 'none' || !cleanName || !inn) return;
+
+    this.retireSubmitting.set(true);
+    try {
+      if (mode === 'batsman') {
+        const battingTeamId = typeof inn.battingTeam === 'string' ? inn.battingTeam : (inn.battingTeam as Team)._id;
+        const matchInRoster = this.availableRetireBatsmen().find(
+          (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
+        );
+        const selection: PlayerSelection = matchInRoster ? { id: matchInRoster._id } : { manualName: cleanName };
+        const newBatsmanId = await this.resolveOrCreatePlayer(selection, battingTeamId, 'batsman');
+        const slot = this.retireSlot();
+
+        const manual = this.manualOpeners();
+        if (manual) {
+          this.manualOpeners.set(
+            slot === 'striker' ? { ...manual, striker: newBatsmanId } : { ...manual, nonStriker: newBatsmanId }
+          );
+          this.persistPendingSelections();
+        }
+
+        const patch = slot === 'striker' ? { striker: newBatsmanId } : { nonStriker: newBatsmanId };
+        await this.emitScoringEvent('innings:setPlayers', {
+          matchId: this.matchId,
+          inningsId: inn._id,
+          ...patch,
+        });
+        this.notifications.success('Batsman retired hurt & replaced (can return to bat later)');
+      } else {
+        const bowlingTeamId = typeof inn.bowlingTeam === 'string' ? inn.bowlingTeam : (inn.bowlingTeam as Team)._id;
+        const matchInRoster = this.availableRetireBowlers().find(
+          (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
+        );
+        const selection: PlayerSelection = matchInRoster ? { id: matchInRoster._id } : { manualName: cleanName };
+        const newBowlerId = await this.resolveOrCreatePlayer(selection, bowlingTeamId, 'bowler');
+
+        const manual = this.manualOpeners();
+        if (manual) {
+          this.manualOpeners.set({ ...manual, bowler: newBowlerId });
+          this.persistPendingSelections();
+        }
+
+        await this.emitScoringEvent('innings:setPlayers', {
+          matchId: this.matchId,
+          inningsId: inn._id,
+          bowler: newBowlerId,
+          bowlerSetForOverNumber: this.currentOverNumber(),
+        });
+        this.notifications.success('Bowler replaced due to injury (can bowl again later)');
+      }
+
+      this.retireMode.set('none');
+      this.retireInputName.set('');
+    } catch {
+      this.notifications.error('Failed to replace player');
+    } finally {
+      this.retireSubmitting.set(false);
+    }
   }
 
   startNextInnings(): void {
