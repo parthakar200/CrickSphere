@@ -174,35 +174,53 @@
                         Retire {{ currentNonStriker()!.name }} (Non-striker)
                       </button>
                     </div>
-                    <input
-                      type="text"
-                      list="retire-batsman-options"
-                      class="live-match__retire-input"
-                      placeholder="Select or type incoming batsman name..."
-                      [value]="retireInputName()"
-                      (input)="retireInputName.set($any($event.target).value)"
-                    />
-                    <datalist id="retire-batsman-options">
-                      @for (p of availableRetireBatsmen(); track p._id) {
-                        <option [value]="p.name">{{ p.name }}</option>
+                    <div class="player-suggest-wrap">
+                      <input
+                        type="text"
+                        autocomplete="off"
+                        class="live-match__retire-input"
+                        placeholder="Select or type incoming batsman name..."
+                        [value]="retireInputName()"
+                        (focus)="retireDropdownOpen.set(true)"
+                        (blur)="retireDropdownOpen.set(false)"
+                        (input)="retireInputName.set($any($event.target).value); retireDropdownOpen.set(true)"
+                      />
+                      @if (retireDropdownOpen() && availableRetireBatsmen().length > 0) {
+                        <div class="player-suggest-list">
+                          @for (p of availableRetireBatsmen(); track p._id) {
+                            <button type="button" class="player-suggest-item" (mousedown)="$event.preventDefault(); pickRetirePlayer(p)">
+                              <span>{{ p.name }}</span>
+                              <span class="player-suggest-role">{{ p.role }}</span>
+                            </button>
+                          }
+                        </div>
                       }
-                    </datalist>
+                    </div>
                   } @else {
                     <h4>Bowler injury — choose replacement bowler</h4>
                     <p class="live-match__retire-hint">The previous bowler can return to bowl in a later over.</p>
-                    <input
-                      type="text"
-                      list="retire-bowler-options"
-                      class="live-match__retire-input"
-                      placeholder="Select or type replacement bowler name..."
-                      [value]="retireInputName()"
-                      (input)="retireInputName.set($any($event.target).value)"
-                    />
-                    <datalist id="retire-bowler-options">
-                      @for (p of availableRetireBowlers(); track p._id) {
-                        <option [value]="p.name">{{ p.name }}</option>
+                    <div class="player-suggest-wrap">
+                      <input
+                        type="text"
+                        autocomplete="off"
+                        class="live-match__retire-input"
+                        placeholder="Select or type replacement bowler name..."
+                        [value]="retireInputName()"
+                        (focus)="retireDropdownOpen.set(true)"
+                        (blur)="retireDropdownOpen.set(false)"
+                        (input)="retireInputName.set($any($event.target).value); retireDropdownOpen.set(true)"
+                      />
+                      @if (retireDropdownOpen() && availableRetireBowlers().length > 0) {
+                        <div class="player-suggest-list">
+                          @for (p of availableRetireBowlers(); track p._id) {
+                            <button type="button" class="player-suggest-item" (mousedown)="$event.preventDefault(); pickRetirePlayer(p)">
+                              <span>{{ p.name }}</span>
+                              <span class="player-suggest-role">{{ p.role }}</span>
+                            </button>
+                          }
+                        </div>
                       }
-                    </datalist>
+                    </div>
                   }
 
                   <div class="live-match__retire-actions">

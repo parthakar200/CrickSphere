@@ -82,6 +82,7 @@ export class LiveMatch implements OnDestroy {
   retireMode = signal<'none' | 'batsman' | 'bowler'>('none');
   retireSlot = signal<'striker' | 'nonStriker'>('striker');
   retireInputName = signal('');
+  retireDropdownOpen = signal(false);
   retireSubmitting = signal(false);
 
   villagePlayers = toSignal(
@@ -92,22 +93,40 @@ export class LiveMatch implements OnDestroy {
     { initialValue: [] as TeamRosterPlayer[] }
   );
 
-  private mergeWithVillagePlayers(roster: TeamRosterPlayer[]): TeamRosterPlayer[] {
-    const seen = new Set(roster.map((p) => p._id));
-    return [...roster, ...this.villagePlayers().filter((p) => !seen.has(p._id))];
+  private filterMatchAndVillagePlayers(
+    roster: TeamRosterPlayer[],
+    isExcluded: (p: TeamRosterPlayer) => boolean
+  ): TeamRosterPlayer[] {
+    const q = this.retireInputName().trim().toLowerCase();
+    const matchPlayers = roster.filter(
+      (p) => !isExcluded(p) && (!q || p.name.toLowerCase().includes(q))
+    );
+    if (q.length < 2) {
+      return matchPlayers;
+    }
+    const seen = new Set(matchPlayers.map((p) => p._id));
+    const villageMatches = this.villagePlayers()
+      .filter((p) => !isExcluded(p) && !seen.has(p._id) && p.name.toLowerCase().includes(q))
+      .slice(0, 8);
+    return [...matchPlayers, ...villageMatches];
   }
 
   availableRetireBatsmen = computed(() => {
     const excluded = new Set(this.excludedBatsmanIds());
     if (this.currentStriker()?._id) excluded.add(this.currentStriker()!._id);
     if (this.currentNonStriker()?._id) excluded.add(this.currentNonStriker()!._id);
-    return this.mergeWithVillagePlayers(this.battingTeamRoster()).filter((p) => !excluded.has(p._id));
+    return this.filterMatchAndVillagePlayers(this.battingTeamRoster(), (p) => excluded.has(p._id));
   });
 
   availableRetireBowlers = computed(() => {
     const currentId = this.currentBowler()?._id;
-    return this.mergeWithVillagePlayers(this.bowlingTeamRoster()).filter((p) => p._id !== currentId);
+    return this.filterMatchAndVillagePlayers(this.bowlingTeamRoster(), (p) => p._id === currentId);
   });
+
+  pickRetirePlayer(player: TeamRosterPlayer): void {
+    this.retireInputName.set(player.name);
+    this.retireDropdownOpen.set(false);
+  }
 
   needsOpeningPlayers = computed(() => {
     const inn = this.innings();
