@@ -5,12 +5,35 @@ const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { parseQueryOptions, buildPaginatedResponse } = require('../utils/queryHelpers');
 
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+async function ensureUniquePlayerName(name, localityId, excludePlayerId = null) {
+  const clean = name.trim();
+  if (!clean) return;
+  const filter = {
+    name: { $regex: new RegExp(`^${escapeRegex(clean)}$`, 'i') },
+    isGuest: { $ne: true },
+  };
+  if (localityId) filter.locality = localityId;
+  if (excludePlayerId) filter._id = { $ne: excludePlayerId };
+
+  const conflict = await Player.findOne(filter).select('name').lean();
+  if (conflict) {
+    throw ApiError.conflict(`A player named "${conflict.name}" already exists in this village.`);
+  }
+}
+
 // POST /api/players
 const createPlayer = asyncHandler(async (req, res) => {
   const { name, photo, jerseyNumber, dateOfBirth, nationality, role, battingStyle, bowlingStyle } = req.body;
+  const localityId = req.body.locality || req.user?.locality || req.localityId;
+
+  await ensureUniquePlayerName(name, localityId);
 
   const player = await Player.create({
-    name,
+    name: name.trim(),
     photo,
     jerseyNumber,
     dateOfBirth,
@@ -18,7 +41,7 @@ const createPlayer = asyncHandler(async (req, res) => {
     role,
     battingStyle,
     bowlingStyle,
-    locality: req.body.locality || req.user?.locality || req.localityId,
+    locality: localityId,
     createdBy: req.user._id,
   });
 
@@ -81,6 +104,11 @@ const updatePlayer = asyncHandler(async (req, res) => {
 
   const existing = await Player.findById(req.params.id);
   if (!existing) throw ApiError.notFound('Player not found');
+
+  if (updates.name !== undefined) {
+    updates.name = updates.name.trim();
+    await ensureUniquePlayerName(updates.name, existing.locality, existing._id);
+  }
 
   if (!existing.createdBy) {
     existing.createdBy = req.user._id;
