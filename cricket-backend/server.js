@@ -8,6 +8,7 @@ const logger = require('./utils/logger');
 const registerLiveScoringHandlers = require('./sockets/liveScoring');
 const { startAutoSync } = require('./services/playerSyncService');
 const { ensureDefaultLocalities } = require('./services/localityService');
+const { promoteAndMergeGuestPlayers } = require('./utils/repairGuestPlayers');
 
 async function start() {
   const server = http.createServer(app);
@@ -48,6 +49,7 @@ async function start() {
 
   await connectDB();
   await ensureDefaultLocalities();
+  await promoteAndMergeGuestPlayers();
   startAutoSync(); // schedules kpl-auction sync at most 4 times a day (every 6 hours)
 
   const shutdown = (signal) => {

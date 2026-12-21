@@ -73,6 +73,7 @@ export class LiveMatch implements OnDestroy {
   openingSubmitting = signal(false);
   ballSubmitting = signal(false);
   swapSubmitting = signal(false);
+  endingInnings = signal(false);
   startingNextInnings = signal(false);
 
   needsOpeningPlayers = computed(() => {
@@ -605,7 +606,10 @@ export class LiveMatch implements OnDestroy {
       if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
       else this.refresh();
     });
-    this.socket.on<{ matchId: string }>('innings:completed').subscribe(() => this.refresh());
+    this.socket.on<{ matchId: string; liveScorecard?: LiveScorecardData | null }>('innings:completed').subscribe((ev) => {
+      if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
+      else this.refresh();
+    });
     this.socket.on<{ matchId: string; liveScorecard?: LiveScorecardData | null }>('ball:undone').subscribe((ev) => {
       if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
       else this.refresh();
@@ -790,6 +794,25 @@ export class LiveMatch implements OnDestroy {
         this.clearPendingSelections();
       }
     });
+  }
+
+  endInnings(): void {
+    if (!confirm('End the current innings now? (e.g. team all out or declared)')) return;
+    this.endingInnings.set(true);
+    this.matchService
+      .endInnings(this.matchId)
+      .pipe(finalize(() => this.endingInnings.set(false)))
+      .subscribe({
+        next: () => {
+          this.notifications.success('Innings ended');
+          this.manualOpeners.set(null);
+          this.manualNextBowler.set(null);
+          this.manualNextBatsman.set(null);
+          this.clearPendingSelections();
+          this.refresh();
+        },
+        error: () => undefined,
+      });
   }
 
   startNextInnings(): void {

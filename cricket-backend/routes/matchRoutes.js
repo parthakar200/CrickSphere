@@ -45,6 +45,14 @@ router.post(
 
 router.post('/:id/toss', authenticate, authorize('admin', 'scorer'), tossValidator, validate, matchController.setToss);
 router.post(
+  '/:id/end-innings',
+  authenticate,
+  authorize('admin', 'scorer'),
+  idParamValidator,
+  validate,
+  matchController.endInnings
+);
+router.post(
   '/:id/start-next-innings',
   authenticate,
   authorize('admin', 'scorer'),

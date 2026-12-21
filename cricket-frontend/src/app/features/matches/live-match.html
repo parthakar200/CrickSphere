@@ -77,11 +77,21 @@
         }
         @if (canScore()) {
           <div class="live-match__scoring">
-            @if ((data()?.recentBalls?.length ?? 0) > 0 && m.status !== 'completed') {
-              <button type="button" class="live-match__undo-btn" [disabled]="undoSubmitting()" (click)="undoLastBall()">
-                <span class="material-icons">undo</span>
-                @if (undoSubmitting()) { Undoing... } @else { Undo last ball }
-              </button>
+            @if (m.status !== 'completed') {
+              <div class="live-match__actions-row">
+                @if ((data()?.recentBalls?.length ?? 0) > 0) {
+                  <button type="button" class="live-match__undo-btn" [disabled]="undoSubmitting()" (click)="undoLastBall()">
+                    <span class="material-icons">undo</span>
+                    @if (undoSubmitting()) { Undoing... } @else { Undo last ball }
+                  </button>
+                }
+                @if (innings() && !innings()?.isCompleted) {
+                  <button type="button" class="live-match__end-innings-btn" [disabled]="endingInnings()" (click)="endInnings()">
+                    <span class="material-icons">flag</span>
+                    @if (endingInnings()) { Ending... } @else { End innings }
+                  </button>
+                }
+              </div>
             }
 
             @if (isMatchOver()) {

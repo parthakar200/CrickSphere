@@ -488,23 +488,45 @@ const addGuestPlayer = asyncHandler(async (req, res) => {
   }
 
   const xiList = isTeamA ? match.teamAPlayingXI : match.teamBPlayingXI;
-  const existing = xiList.find(
+  const existingInXI = xiList.find(
     (p) => p && typeof p === 'object' && p.name.trim().toLowerCase() === cleanName.toLowerCase()
   );
-  if (existing) {
-    return res.json({ success: true, data: existing });
+  if (existingInXI) {
+    return res.json({ success: true, data: existingInXI });
   }
 
-  const player = await Player.create({
-    name: cleanName,
-    role: role || 'all-rounder',
-    locality: null,
-    isGuest: true,
+  const escapedName = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const targetLocality = match.locality || req.localityId || null;
+
+  // Reuse an existing player with the same name in this village (or unassigned) so stats never duplicate
+  let player = await Player.findOne({
     isActive: true,
-    createdBy: req.user._id,
+    name: { $regex: new RegExp(`^${escapedName}$`, 'i') },
+    ...(targetLocality ? { $or: [{ locality: targetLocality }, { locality: null }] } : {}),
   });
 
-  await CareerStats.create({ player: player._id });
+  if (player) {
+    let changed = false;
+    if (!player.locality && targetLocality) {
+      player.locality = targetLocality;
+      changed = true;
+    }
+    if (player.isGuest) {
+      player.isGuest = false;
+      changed = true;
+    }
+    if (changed) await player.save();
+  } else {
+    player = await Player.create({
+      name: cleanName,
+      role: role || 'all-rounder',
+      locality: targetLocality,
+      isGuest: false,
+      isActive: true,
+      createdBy: req.user._id,
+    });
+    await CareerStats.create({ player: player._id });
+  }
 
   if (isTeamA) {
     match.teamAPlayingXI.push(player._id);
@@ -516,6 +538,32 @@ const addGuestPlayer = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: player });
 });
 
+// POST /api/matches/:id/end-innings — manually end current innings anytime (e.g. gully cricket all-out with <10 wickets)
+const endInnings = asyncHandler(async (req, res) => {
+  const match = await Match.findById(req.params.id).populate('innings');
+  if (!match) throw ApiError.notFound('Match not found');
+
+  const currentInnings = match.innings[match.innings.length - 1];
+  if (!currentInnings) throw ApiError.badRequest('No active innings found');
+
+  if (!currentInnings.isCompleted) {
+    currentInnings.isCompleted = true;
+    await currentInnings.save();
+  }
+
+  const io = req.app.get('io');
+  if (io) {
+    const liveScorecard = await buildLiveScorecardPayload(match._id);
+    io.to(`match:${match._id}`).emit('innings:completed', {
+      matchId: String(match._id),
+      innings: currentInnings,
+      liveScorecard,
+    });
+  }
+
+  res.json({ success: true, data: currentInnings });
+});
+
 module.exports = {
   createMatch,
   getMatches,
@@ -523,6 +571,7 @@ module.exports = {
   getEligiblePlayers,
   setPlayingXI,
   addGuestPlayer,
+  endInnings,
   setToss,
   startNextInnings,
   getLiveScorecard,

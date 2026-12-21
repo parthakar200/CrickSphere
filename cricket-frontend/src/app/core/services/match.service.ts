@@ -75,6 +75,10 @@ export class MatchService {
     return this.api.post<ApiResponse<{ match: Match; currentInnings: Innings }>>(`/matches/${id}/start-next-innings`);
   }
 
+  endInnings(id: string): Observable<ApiResponse<Innings>> {
+    return this.api.post<ApiResponse<Innings>>(`/matches/${id}/end-innings`);
+  }
+
   completeMatch(id: string, payload: CompleteMatchPayload): Observable<ApiResponse<Match>> {
     return this.api.post<ApiResponse<Match>>(`/matches/${id}/complete`, payload);
   }

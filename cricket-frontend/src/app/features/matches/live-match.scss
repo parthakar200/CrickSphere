@@ -105,6 +105,43 @@
     cursor: not-allowed;
   }
 }
+
+.live-match__actions-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.live-match__end-innings-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 38px;
+  padding: 0 1rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-amber);
+  background: var(--color-amber-soft);
+  color: var(--color-amber);
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+
+  .material-icons {
+    font-size: 17px;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--color-amber);
+    color: #0b0f1a;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
 .live-match__finish-btn {
   height: 46px;
   padding: 0 1.5rem;
