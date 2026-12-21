@@ -116,10 +116,24 @@ const deletePlayer = asyncHandler(async (req, res) => {
 });
 
 const { syncPlayers } = require('../services/playerSyncService');
+const { promoteAndMergeGuestPlayers } = require('../utils/repairGuestPlayers');
 
 const syncPlayersController = asyncHandler(async (req, res) => {
   const result = await syncPlayers(req.user._id, { force: true });
   res.json({ success: true, message: 'Players synchronized successfully', data: result });
 });
 
-module.exports = { createPlayer, getPlayers, getPlayerById, updatePlayer, deletePlayer, syncPlayersController };
+const mergeDuplicatePlayersController = asyncHandler(async (req, res) => {
+  const result = await promoteAndMergeGuestPlayers();
+  res.json({ success: true, message: 'Duplicate players merged successfully', data: result });
+});
+
+module.exports = {
+  createPlayer,
+  getPlayers,
+  getPlayerById,
+  updatePlayer,
+  deletePlayer,
+  syncPlayersController,
+  mergeDuplicatePlayersController,
+};

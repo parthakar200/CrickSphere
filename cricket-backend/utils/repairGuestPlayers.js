@@ -230,8 +230,10 @@ async function promoteAndMergeGuestPlayers() {
         `Player cleanup: promoted ${guestPlayers.length} guest player(s) and merged ${mergedCount} duplicate player(s).`
       );
     }
+    return { promoted: guestPlayers.length, merged: mergedCount };
   } catch (err) {
     logger.error(`promoteAndMergeGuestPlayers failed: ${err.message}`);
+    return { promoted: 0, merged: 0, error: err.message };
   }
 }
 
