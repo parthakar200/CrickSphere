@@ -29,9 +29,16 @@ export class NextBowlerForm {
 
   suggestions = computed(() => {
     const q = this.selectedBowler().trim().toLowerCase();
-    return this.eligibleRoster()
-      .filter((p) => !q || p.name.toLowerCase().includes(q))
-      .slice(0, 8);
+    const prevId = this.previousOverBowlerId();
+    const matchRoster = this.bowlingRoster().filter((p) => p._id !== prevId);
+    if (!q) return matchRoster;
+    const matchHits = matchRoster.filter((p) => p.name.toLowerCase().includes(q));
+    if (q.length < 2) return matchHits.slice(0, 8);
+    const seen = new Set(this.bowlingRoster().map((p) => p._id));
+    const villageHits = this.villagePlayers().filter(
+      (p) => p._id !== prevId && !seen.has(p._id) && p.name.toLowerCase().includes(q)
+    );
+    return [...matchHits, ...villageHits].slice(0, 8);
   });
 
   pickBowler(player: TeamRosterPlayer): void {

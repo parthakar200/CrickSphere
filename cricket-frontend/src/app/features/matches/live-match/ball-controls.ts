@@ -81,9 +81,16 @@ export class BallControls {
 
   fielderSuggestions = computed(() => {
     const q = this.fielderQuery().trim().toLowerCase();
-    return this.fielderPool()
-      .filter((p) => !q || p.name.toLowerCase().includes(q))
-      .slice(0, 8);
+    const matchRoster = this.bowlingRoster();
+    if (!q) {
+      // Only show players playing in this match by default
+      return matchRoster;
+    }
+    const matchHits = matchRoster.filter((p) => p.name.toLowerCase().includes(q));
+    if (q.length < 2) return matchHits.slice(0, 8);
+    const seen = new Set(matchRoster.map((p) => p._id));
+    const villageHits = this.villagePlayers().filter((p) => !seen.has(p._id) && p.name.toLowerCase().includes(q));
+    return [...matchHits, ...villageHits].slice(0, 8);
   });
 
   dismissalTypes = DISMISSAL_TYPES;

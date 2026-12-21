@@ -28,9 +28,16 @@ export class NextBatterForm {
 
   suggestions = computed(() => {
     const q = this.selectedBatsman().trim().toLowerCase();
-    return this.eligibleRoster()
-      .filter((p) => !q || p.name.toLowerCase().includes(q))
-      .slice(0, 8);
+    const excluded = new Set(this.excludedPlayerIds());
+    const matchRoster = this.battingRoster().filter((p) => !excluded.has(p._id));
+    if (!q) return matchRoster;
+    const matchHits = matchRoster.filter((p) => p.name.toLowerCase().includes(q));
+    if (q.length < 2) return matchHits.slice(0, 8);
+    const seen = new Set(this.battingRoster().map((p) => p._id));
+    const villageHits = this.villagePlayers().filter(
+      (p) => !excluded.has(p._id) && !seen.has(p._id) && p.name.toLowerCase().includes(q)
+    );
+    return [...matchHits, ...villageHits].slice(0, 8);
   });
 
   pickBatsman(player: TeamRosterPlayer): void {

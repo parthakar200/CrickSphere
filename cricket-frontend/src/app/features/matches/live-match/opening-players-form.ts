@@ -37,26 +37,30 @@ export class OpeningPlayersForm {
   private battingPool = computed(() => this.mergePool(this.battingRoster()));
   private bowlingPool = computed(() => this.mergePool(this.bowlingRoster()));
 
-  strikerSuggestions = computed(() => {
-    const q = this.strikerQuery().trim().toLowerCase();
-    return this.battingPool()
-      .filter((p) => p._id !== this.nonStriker() && (!q || p.name.toLowerCase().includes(q)))
-      .slice(0, 8);
-  });
+  private filterSuggestions(roster: TeamRosterPlayer[], query: string, excludeId?: string): TeamRosterPlayer[] {
+    const q = query.trim().toLowerCase();
+    const matchRoster = roster.filter((p) => p._id !== excludeId);
+    if (!q) return matchRoster;
+    const matchHits = matchRoster.filter((p) => p.name.toLowerCase().includes(q));
+    if (q.length < 2) return matchHits.slice(0, 8);
+    const seen = new Set(roster.map((p) => p._id));
+    const villageHits = this.villagePlayers().filter(
+      (p) => p._id !== excludeId && !seen.has(p._id) && p.name.toLowerCase().includes(q)
+    );
+    return [...matchHits, ...villageHits].slice(0, 8);
+  }
 
-  nonStrikerSuggestions = computed(() => {
-    const q = this.nonStrikerQuery().trim().toLowerCase();
-    return this.battingPool()
-      .filter((p) => p._id !== this.striker() && (!q || p.name.toLowerCase().includes(q)))
-      .slice(0, 8);
-  });
+  strikerSuggestions = computed(() =>
+    this.filterSuggestions(this.battingRoster(), this.strikerQuery(), this.nonStriker())
+  );
 
-  bowlerSuggestions = computed(() => {
-    const q = this.bowlerQuery().trim().toLowerCase();
-    return this.bowlingPool()
-      .filter((p) => !q || p.name.toLowerCase().includes(q))
-      .slice(0, 8);
-  });
+  nonStrikerSuggestions = computed(() =>
+    this.filterSuggestions(this.battingRoster(), this.nonStrikerQuery(), this.striker())
+  );
+
+  bowlerSuggestions = computed(() =>
+    this.filterSuggestions(this.bowlingRoster(), this.bowlerQuery())
+  );
 
   canConfirm = computed(() => {
     const sName = this.strikerQuery().trim();
