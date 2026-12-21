@@ -90,6 +90,19 @@ const deleteTeam = asyncHandler(async (req, res) => {
   const team = await Team.findById(req.params.id);
   if (!team) throw ApiError.notFound('Team not found');
 
+  const { Match } = require('../models');
+  const { deleteMatchesCascade } = require('./matchController');
+  const nonCompletedMatches = await Match.find({
+    status: { $ne: 'completed' },
+    $or: [{ teamA: team._id }, { teamB: team._id }],
+  })
+    .select('_id')
+    .lean();
+
+  if (nonCompletedMatches.length > 0) {
+    await deleteMatchesCascade(nonCompletedMatches.map((m) => m._id));
+  }
+
   if (team.tournament) {
     await Tournament.findByIdAndUpdate(team.tournament, { $pull: { teams: team._id } });
   }

@@ -91,6 +91,10 @@ export class MatchService {
     return this.api.post<ApiResponse<Match>>(`/matches/${id}/reopen`);
   }
 
+  delete(id: string): Observable<ApiResponse<void>> {
+    return this.api.delete<ApiResponse<void>>(`/matches/${id}`);
+  }
+
   getLiveScorecard(id: string): Observable<LiveScorecardData> {
     return this.api
       .get<ApiResponse<LiveScorecardData>>(`/matches/${id}/live`)

@@ -1,7 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { MatchService } from '../../../core/services/match.service';
+import { NotificationService } from '../../../core/services/notification.service';
 import { Match, Team } from '../../../core/models';
 import { refetchableList } from '../../../core/utils/refetchable-list';
 
@@ -13,10 +15,28 @@ import { refetchableList } from '../../../core/utils/refetchable-list';
 })
 export class MatchList {
   private matchService = inject(MatchService);
+  private notifications = inject(NotificationService);
 
   private result = refetchableList(() => this.matchService.list({ limit: 100 }), null);
 
   matches = () => this.result.data()?.data ?? [];
+  deletingId = signal<string | null>(null);
+
+  deleteMatch(match: Match, event: Event): void {
+    event.stopPropagation();
+    if (!confirm(`Delete "${match.name}"? This cannot be undone.`)) return;
+    this.deletingId.set(match._id);
+    this.matchService
+      .delete(match._id)
+      .pipe(finalize(() => this.deletingId.set(null)))
+      .subscribe({
+        next: () => {
+          this.notifications.success(`${match.name} deleted`);
+          this.result.refresh();
+        },
+        error: () => undefined,
+      });
+  }
 
   teamLabel(team: Team | string | null | undefined): string {
     if (!team) return 'TBD';

@@ -1,5 +1,19 @@
 
-const { Match, Innings, Team, PointsTable, Tournament, BattingStats, BowlingStats, Player, TournamentSquad, CareerStats } = require('../models');
+const {
+  Match,
+  Innings,
+  Over,
+  Ball,
+  Team,
+  PointsTable,
+  Tournament,
+  BattingStats,
+  BowlingStats,
+  FieldingStats,
+  Player,
+  TournamentSquad,
+  CareerStats,
+} = require('../models');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { parseQueryOptions, buildPaginatedResponse } = require('../utils/queryHelpers');
@@ -604,6 +618,50 @@ const updateOvers = asyncHandler(async (req, res) => {
   res.json({ success: true, data: match });
 });
 
+async function deleteMatchesCascade(matchIds) {
+  if (!matchIds || matchIds.length === 0) return;
+
+  const [inningsDocs, batStats, bowlStats, fieldStats] = await Promise.all([
+    Innings.find({ match: { $in: matchIds } }).select('_id').lean(),
+    BattingStats.find({ match: { $in: matchIds } }).select('player').lean(),
+    BowlingStats.find({ match: { $in: matchIds } }).select('player').lean(),
+    FieldingStats.find({ match: { $in: matchIds } }).select('player').lean(),
+  ]);
+
+  const inningsIds = inningsDocs.map((i) => i._id);
+  const affectedPlayers = [
+    ...new Set([
+      ...batStats.map((s) => String(s.player)),
+      ...bowlStats.map((s) => String(s.player)),
+      ...fieldStats.map((s) => String(s.player)),
+    ]),
+  ];
+
+  await Promise.all([
+    inningsIds.length ? Ball.deleteMany({ innings: { $in: inningsIds } }) : Promise.resolve(),
+    inningsIds.length ? Over.deleteMany({ innings: { $in: inningsIds } }) : Promise.resolve(),
+    BattingStats.deleteMany({ match: { $in: matchIds } }),
+    BowlingStats.deleteMany({ match: { $in: matchIds } }),
+    FieldingStats.deleteMany({ match: { $in: matchIds } }),
+    Innings.deleteMany({ match: { $in: matchIds } }),
+    Tournament.updateMany({ matches: { $in: matchIds } }, { $pull: { matches: { $in: matchIds } } }),
+    Match.deleteMany({ _id: { $in: matchIds } }),
+  ]);
+
+  if (affectedPlayers.length > 0) {
+    await recomputeCareerStatsForPlayers(affectedPlayers);
+  }
+}
+
+// DELETE /api/matches/:id
+const deleteMatch = asyncHandler(async (req, res) => {
+  const match = await Match.findById(req.params.id).select('_id').lean();
+  if (!match) throw ApiError.notFound('Match not found');
+
+  await deleteMatchesCascade([match._id]);
+  res.json({ success: true, message: 'Match deleted successfully' });
+});
+
 module.exports = {
   createMatch,
   getMatches,
@@ -613,6 +671,8 @@ module.exports = {
   addGuestPlayer,
   endInnings,
   updateOvers,
+  deleteMatch,
+  deleteMatchesCascade,
   setToss,
   startNextInnings,
   getLiveScorecard,

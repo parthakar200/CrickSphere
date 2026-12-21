@@ -22,6 +22,7 @@
           <th>Type</th>
           <th>Overs</th>
           <th>Status</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -34,6 +35,19 @@
             <td>{{ match.matchType }}</td>
             <td>{{ match.overs }}</td>
             <td><span class="admin-table__badge" [class]="statusBadgeClass(match.status)">{{ match.status }}</span></td>
+            <td>
+              <div class="admin-table__actions">
+                <button
+                  type="button"
+                  class="admin-table__icon-btn admin-table__icon-btn--danger"
+                  title="Delete match"
+                  [disabled]="deletingId() === match._id"
+                  (click)="deleteMatch(match, $event)"
+                >
+                  <span class="material-icons">delete</span>
+                </button>
+              </div>
+            </td>
           </tr>
         }
       </tbody>

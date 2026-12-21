@@ -71,6 +71,7 @@ router.post(
 );
 router.post('/:id/complete', authenticate, authorize('admin', 'scorer'), idParamValidator, validate, matchController.completeMatch);
 router.post('/:id/reopen', authenticate, authorize('admin', 'scorer'), idParamValidator, validate, matchController.reopenMatch);
+router.delete('/:id', authenticate, authorize('admin', 'scorer'), idParamValidator, validate, matchController.deleteMatch);
 
 // Ball-by-ball scoring (REST fallback alongside the Socket.IO live channel)
 router.post(
