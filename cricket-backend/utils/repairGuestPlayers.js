@@ -9,20 +9,112 @@ const {
   FieldingStats,
   Team,
   TournamentSquad,
+  Locality,
 } = require('../models');
 const { recomputeCareerStatsForPlayer } = require('../services/statsEngine');
 const logger = require('../utils/logger');
 
 /**
+ * Safely merges BattingStats rows for `dupId` into `primaryId`, handling
+ * the `{ player, match, innings }` unique index if both rows exist.
+ */
+async function mergeBattingStats(dupId, primaryId) {
+  const dupRows = await BattingStats.find({ player: dupId });
+  for (const row of dupRows) {
+    const existing = await BattingStats.findOne({
+      player: primaryId,
+      match: row.match,
+      innings: row.innings,
+    });
+    if (existing) {
+      existing.runs += row.runs;
+      existing.ballsFaced += row.ballsFaced;
+      existing.fours += row.fours;
+      existing.sixes += row.sixes;
+      if (row.isOut && !existing.isOut) {
+        existing.isOut = true;
+        existing.dismissalType = row.dismissalType;
+        existing.bowlerOut = row.bowlerOut;
+        existing.fielderOut = row.fielderOut;
+      }
+      await existing.save();
+      await BattingStats.deleteOne({ _id: row._id });
+    } else {
+      await BattingStats.updateOne({ _id: row._id }, { $set: { player: primaryId } });
+    }
+  }
+}
+
+async function mergeBowlingStats(dupId, primaryId) {
+  const dupRows = await BowlingStats.find({ player: dupId });
+  for (const row of dupRows) {
+    const existing = await BowlingStats.findOne({
+      player: primaryId,
+      match: row.match,
+      innings: row.innings,
+    });
+    if (existing) {
+      existing.ballsBowled += row.ballsBowled;
+      existing.runsConceded += row.runsConceded;
+      existing.wickets += row.wickets;
+      existing.maidens += row.maidens;
+      existing.dotBalls += row.dotBalls;
+      existing.wides += row.wides;
+      existing.noBalls += row.noBalls;
+      await existing.save();
+      await BowlingStats.deleteOne({ _id: row._id });
+    } else {
+      await BowlingStats.updateOne({ _id: row._id }, { $set: { player: primaryId } });
+    }
+  }
+}
+
+async function mergeFieldingStats(dupId, primaryId) {
+  const dupRows = await FieldingStats.find({ player: dupId });
+  for (const row of dupRows) {
+    const existing = await FieldingStats.findOne({
+      player: primaryId,
+      match: row.match,
+    });
+    if (existing) {
+      existing.catches += row.catches;
+      existing.runOuts += row.runOuts;
+      existing.stumpings += row.stumpings;
+      await existing.save();
+      await FieldingStats.deleteOne({ _id: row._id });
+    } else {
+      await FieldingStats.updateOne({ _id: row._id }, { $set: { player: primaryId } });
+    }
+  }
+}
+
+async function mergeTournamentSquads(dupId, primaryId) {
+  const dupRows = await TournamentSquad.find({ player: dupId });
+  for (const row of dupRows) {
+    const existing = await TournamentSquad.findOne({
+      tournament: row.tournament,
+      player: primaryId,
+    });
+    if (existing) {
+      await TournamentSquad.deleteOne({ _id: row._id });
+    } else {
+      await TournamentSquad.updateOne({ _id: row._id }, { $set: { player: primaryId } });
+    }
+  }
+}
+
+/**
  * Non-destructive migration for existing real match data:
  * 1. Promotes any `isGuest: true` / `locality: null` players into the locality
- *    of the match they played in so they appear in the Players section.
+ *    of the match they played in (or default Kudei locality) so they appear in Players.
  * 2. Merges duplicate players that share the exact same name (case-insensitive)
  *    within the same locality so multi-match stats combine into a single row.
  * Preserves all matches, balls, and innings intact.
  */
 async function promoteAndMergeGuestPlayers() {
   try {
+    const defaultLoc = await Locality.findOne({ isDefault: true }).select('_id').lean();
+
     // Step 1: Promote guest / unassigned players to their match's locality
     const guestPlayers = await Player.find({
       $or: [{ isGuest: true }, { locality: null }],
@@ -40,9 +132,7 @@ async function promoteAndMergeGuestPlayers() {
             .lean()
             .then((b) => b?.match));
 
-        if (match?.locality) {
-          targetLocality = match.locality;
-        }
+        targetLocality = match?.locality || defaultLoc?._id || null;
       }
 
       const update = { isGuest: false };
@@ -72,35 +162,64 @@ async function promoteAndMergeGuestPlayers() {
       const duplicates = list.filter((p) => String(p._id) !== String(primary._id));
 
       for (const dup of duplicates) {
-        const dupId = dup._id;
-        const primaryId = primary._id;
+        try {
+          const dupId = dup._id;
+          const primaryId = primary._id;
 
-        await Promise.all([
-          Ball.updateMany({ striker: dupId }, { $set: { striker: primaryId } }),
-          Ball.updateMany({ nonStriker: dupId }, { $set: { nonStriker: primaryId } }),
-          Ball.updateMany({ bowler: dupId }, { $set: { bowler: primaryId } }),
-          Ball.updateMany({ 'wicket.playerOut': dupId }, { $set: { 'wicket.playerOut': primaryId } }),
-          Ball.updateMany({ 'wicket.fielder': dupId }, { $set: { 'wicket.fielder': primaryId } }),
-          BattingStats.updateMany({ player: dupId }, { $set: { player: primaryId } }),
-          BattingStats.updateMany({ bowlerOut: dupId }, { $set: { bowlerOut: primaryId } }),
-          BattingStats.updateMany({ fielderOut: dupId }, { $set: { fielderOut: primaryId } }),
-          BowlingStats.updateMany({ player: dupId }, { $set: { player: primaryId } }),
-          FieldingStats.updateMany({ player: dupId }, { $set: { player: primaryId } }),
-          Innings.updateMany({ currentStrikerBatsman: dupId }, { $set: { currentStrikerBatsman: primaryId } }),
-          Innings.updateMany({ currentNonStrikerBatsman: dupId }, { $set: { currentNonStrikerBatsman: primaryId } }),
-          Innings.updateMany({ currentBowler: dupId }, { $set: { currentBowler: primaryId } }),
-          Innings.updateMany({ 'fallOfWickets.playerOut': dupId }, { $set: { 'fallOfWickets.$[el].playerOut': primaryId } }, { arrayFilters: [{ 'el.playerOut': dupId }] }),
-          Innings.updateMany({ 'partnerships.batsman1': dupId }, { $set: { 'partnerships.$[el].batsman1': primaryId } }, { arrayFilters: [{ 'el.batsman1': dupId }] }),
-          Innings.updateMany({ 'partnerships.batsman2': dupId }, { $set: { 'partnerships.$[el].batsman2': primaryId } }, { arrayFilters: [{ 'el.batsman2': dupId }] }),
-          Match.updateMany({ teamAPlayingXI: dupId }, { $set: { 'teamAPlayingXI.$[el]': primaryId } }, { arrayFilters: [{ el: dupId }] }),
-          Match.updateMany({ teamBPlayingXI: dupId }, { $set: { 'teamBPlayingXI.$[el]': primaryId } }, { arrayFilters: [{ el: dupId }] }),
-          Match.updateMany({ 'result.playerOfTheMatch': dupId }, { $set: { 'result.playerOfTheMatch': primaryId } }),
-          Team.updateMany({ players: dupId }, { $set: { 'players.$[el]': primaryId } }, { arrayFilters: [{ el: dupId }] }),
-          TournamentSquad.updateMany({ player: dupId }, { $set: { player: primaryId } }),
-        ]);
+          await Promise.all([
+            Ball.updateMany({ striker: dupId }, { $set: { striker: primaryId } }),
+            Ball.updateMany({ nonStriker: dupId }, { $set: { nonStriker: primaryId } }),
+            Ball.updateMany({ bowler: dupId }, { $set: { bowler: primaryId } }),
+            Ball.updateMany({ 'wicket.playerOut': dupId }, { $set: { 'wicket.playerOut': primaryId } }),
+            Ball.updateMany({ 'wicket.fielder': dupId }, { $set: { 'wicket.fielder': primaryId } }),
+            BattingStats.updateMany({ bowlerOut: dupId }, { $set: { bowlerOut: primaryId } }),
+            BattingStats.updateMany({ fielderOut: dupId }, { $set: { fielderOut: primaryId } }),
+            Innings.updateMany({ currentStrikerBatsman: dupId }, { $set: { currentStrikerBatsman: primaryId } }),
+            Innings.updateMany({ currentNonStrikerBatsman: dupId }, { $set: { currentNonStrikerBatsman: primaryId } }),
+            Innings.updateMany({ currentBowler: dupId }, { $set: { currentBowler: primaryId } }),
+            Innings.updateMany(
+              { 'fallOfWickets.playerOut': dupId },
+              { $set: { 'fallOfWickets.$[el].playerOut': primaryId } },
+              { arrayFilters: [{ 'el.playerOut': dupId }] }
+            ),
+            Innings.updateMany(
+              { 'partnerships.batsman1': dupId },
+              { $set: { 'partnerships.$[el].batsman1': primaryId } },
+              { arrayFilters: [{ 'el.batsman1': dupId }] }
+            ),
+            Innings.updateMany(
+              { 'partnerships.batsman2': dupId },
+              { $set: { 'partnerships.$[el].batsman2': primaryId } },
+              { arrayFilters: [{ 'el.batsman2': dupId }] }
+            ),
+            Match.updateMany(
+              { teamAPlayingXI: dupId },
+              { $set: { 'teamAPlayingXI.$[el]': primaryId } },
+              { arrayFilters: [{ el: dupId }] }
+            ),
+            Match.updateMany(
+              { teamBPlayingXI: dupId },
+              { $set: { 'teamBPlayingXI.$[el]': primaryId } },
+              { arrayFilters: [{ el: dupId }] }
+            ),
+            Match.updateMany({ 'result.playerOfTheMatch': dupId }, { $set: { 'result.playerOfTheMatch': primaryId } }),
+            Team.updateMany(
+              { players: dupId },
+              { $set: { 'players.$[el]': primaryId } },
+              { arrayFilters: [{ el: dupId }] }
+            ),
+          ]);
 
-        await Promise.all([CareerStats.deleteMany({ player: dupId }), Player.deleteOne({ _id: dupId })]);
-        mergedCount += 1;
+          await mergeBattingStats(dupId, primaryId);
+          await mergeBowlingStats(dupId, primaryId);
+          await mergeFieldingStats(dupId, primaryId);
+          await mergeTournamentSquads(dupId, primaryId);
+
+          await Promise.all([CareerStats.deleteMany({ player: dupId }), Player.deleteOne({ _id: dupId })]);
+          mergedCount += 1;
+        } catch (dupErr) {
+          logger.error(`Failed merging duplicate player ${dup.name} (${dup._id}): ${dupErr.message}`);
+        }
       }
 
       await recomputeCareerStatsForPlayer(primary._id);
