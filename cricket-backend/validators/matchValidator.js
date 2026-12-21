@@ -40,4 +40,16 @@ const addGuestPlayerValidator = [
 
 const idParamValidator = [param('id').isMongoId().withMessage('Invalid ID')];
 
-module.exports = { createMatchValidator, tossValidator, playingXIValidator, addGuestPlayerValidator, idParamValidator };
+const updateOversValidator = [
+  ...idParamValidator,
+  body('overs').isInt({ min: 1 }).withMessage('overs must be a positive integer'),
+];
+
+module.exports = {
+  createMatchValidator,
+  tossValidator,
+  playingXIValidator,
+  addGuestPlayerValidator,
+  updateOversValidator,
+  idParamValidator,
+};

@@ -683,6 +683,10 @@ export class LiveMatch implements OnDestroy {
       if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
       else this.refresh();
     });
+    this.socket.on<{ matchId: string; overs: number; liveScorecard?: LiveScorecardData | null }>('match:oversUpdated').subscribe((ev) => {
+      if (ev.liveScorecard) this.socketScorecard.set(ev.liveScorecard);
+      else this.refresh();
+    });
 
     // effect(() => {
     //   const m = this.match();
@@ -881,6 +885,46 @@ export class LiveMatch implements OnDestroy {
           this.manualNextBowler.set(null);
           this.manualNextBatsman.set(null);
           this.clearPendingSelections();
+          this.refresh();
+        },
+        error: () => undefined,
+      });
+  }
+
+  editingOvers = signal(false);
+  newOversInput = signal<number>(1);
+  updatingOvers = signal(false);
+
+  minAllowedOvers = computed(() => {
+    const inn = this.innings();
+    const m = this.match();
+    if (!inn || !m || inn.isCompleted || inn.totalBalls === 0) return 1;
+    return Math.max(1, Math.ceil(inn.totalBalls / (m.ballsPerOver || 6)));
+  });
+
+  openOversEditor(): void {
+    const opening = !this.editingOvers();
+    this.editingOvers.set(opening);
+    if (opening) {
+      this.newOversInput.set(this.match()?.overs ?? 1);
+    }
+  }
+
+  saveOvers(): void {
+    const overs = Math.floor(Number(this.newOversInput()));
+    const min = this.minAllowedOvers();
+    if (!Number.isFinite(overs) || overs < min) {
+      this.notifications.error(`Overs must be at least ${min}`);
+      return;
+    }
+    this.updatingOvers.set(true);
+    this.matchService
+      .updateOvers(this.matchId, overs)
+      .pipe(finalize(() => this.updatingOvers.set(false)))
+      .subscribe({
+        next: () => {
+          this.notifications.success(`Match overs updated to ${overs}`);
+          this.editingOvers.set(false);
           this.refresh();
         },
         error: () => undefined,

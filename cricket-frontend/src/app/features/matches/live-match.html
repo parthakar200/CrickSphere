@@ -91,7 +91,43 @@
                     @if (endingInnings()) { Ending... } @else { End innings }
                   </button>
                 }
+                <button
+                  type="button"
+                  class="live-match__overs-btn"
+                  [class.live-match__overs-btn--active]="editingOvers()"
+                  (click)="openOversEditor()"
+                >
+                  <span class="material-icons">tune</span>
+                  Overs: {{ m.overs }}
+                </button>
               </div>
+
+              @if (editingOvers()) {
+                <div class="live-match__retire-card live-match__overs-card card-flat">
+                  <h4>Change match overs</h4>
+                  <p class="live-match__retire-hint">
+                    Update total overs per innings anytime (min {{ minAllowedOvers() }} based on balls bowled).
+                  </p>
+                  <div class="live-match__overs-form">
+                    <input
+                      type="number"
+                      class="live-match__overs-input"
+                      [min]="minAllowedOvers()"
+                      [value]="newOversInput()"
+                      (input)="newOversInput.set(+$any($event.target).value)"
+                    />
+                    <button
+                      type="button"
+                      class="btn-primary"
+                      [disabled]="updatingOvers()"
+                      (click)="saveOvers()"
+                    >
+                      @if (updatingOvers()) { Saving... } @else { Save overs }
+                    </button>
+                    <button type="button" class="btn-ghost" (click)="editingOvers.set(false)">Cancel</button>
+                  </div>
+                </div>
+              }
             }
 
             @if (isMatchOver()) {

@@ -564,6 +564,46 @@ const endInnings = asyncHandler(async (req, res) => {
   res.json({ success: true, data: currentInnings });
 });
 
+// PATCH /api/matches/:id/overs — update total overs during an ongoing match (e.g. 8 overs -> 6 overs)
+const updateOvers = asyncHandler(async (req, res) => {
+  const newOvers = Number(req.body.overs);
+  const match = await Match.findById(req.params.id).populate('innings');
+  if (!match) throw ApiError.notFound('Match not found');
+  if (match.status === 'completed') {
+    throw ApiError.badRequest('Cannot change overs on a completed match');
+  }
+
+  const currentInnings = match.innings[match.innings.length - 1];
+  if (currentInnings && !currentInnings.isCompleted) {
+    const ballsPerOver = match.ballsPerOver || 6;
+    const minOvers = Math.ceil(currentInnings.totalBalls / ballsPerOver);
+    if (newOvers < minOvers) {
+      throw ApiError.badRequest(
+        `Cannot set overs to ${newOvers} — ${currentInnings.totalOvers} overs have already been bowled`
+      );
+    }
+    if (currentInnings.totalBalls >= newOvers * ballsPerOver) {
+      currentInnings.isCompleted = true;
+      await currentInnings.save();
+    }
+  }
+
+  match.overs = newOvers;
+  await match.save();
+
+  const io = req.app.get('io');
+  if (io) {
+    const liveScorecard = await buildLiveScorecardPayload(match._id);
+    io.to(`match:${match._id}`).emit('match:oversUpdated', {
+      matchId: String(match._id),
+      overs: newOvers,
+      liveScorecard,
+    });
+  }
+
+  res.json({ success: true, data: match });
+});
+
 module.exports = {
   createMatch,
   getMatches,
@@ -572,6 +612,7 @@ module.exports = {
   setPlayingXI,
   addGuestPlayer,
   endInnings,
+  updateOvers,
   setToss,
   startNextInnings,
   getLiveScorecard,

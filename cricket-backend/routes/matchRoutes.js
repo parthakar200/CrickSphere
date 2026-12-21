@@ -11,6 +11,7 @@ const {
   tossValidator,
   playingXIValidator,
   addGuestPlayerValidator,
+  updateOversValidator,
   idParamValidator,
 } = require('../validators/matchValidator');
 const { recordBallValidator } = require('../validators/scoringValidator');
@@ -51,6 +52,14 @@ router.post(
   idParamValidator,
   validate,
   matchController.endInnings
+);
+router.patch(
+  '/:id/overs',
+  authenticate,
+  authorize('admin', 'scorer'),
+  updateOversValidator,
+  validate,
+  matchController.updateOvers
 );
 router.post(
   '/:id/start-next-innings',
