@@ -153,6 +153,7 @@ async function promoteAndMergeGuestPlayers() {
     }
 
     let mergedCount = 0;
+    const errors = [];
 
     for (const list of groups.values()) {
       if (list.length <= 1) continue;
@@ -165,6 +166,7 @@ async function promoteAndMergeGuestPlayers() {
         try {
           const dupId = dup._id;
           const primaryId = primary._id;
+          const dupStr = String(dupId);
 
           await Promise.all([
             Ball.updateMany({ striker: dupId }, { $set: { striker: primaryId } }),
@@ -177,38 +179,42 @@ async function promoteAndMergeGuestPlayers() {
             Innings.updateMany({ currentStrikerBatsman: dupId }, { $set: { currentStrikerBatsman: primaryId } }),
             Innings.updateMany({ currentNonStrikerBatsman: dupId }, { $set: { currentNonStrikerBatsman: primaryId } }),
             Innings.updateMany({ currentBowler: dupId }, { $set: { currentBowler: primaryId } }),
-            Innings.updateMany(
-              { 'fallOfWickets.playerOut': dupId },
-              { $set: { 'fallOfWickets.$[el].playerOut': primaryId } },
-              { arrayFilters: [{ 'el.playerOut': dupId }] }
-            ),
-            Innings.updateMany(
-              { 'partnerships.batsman1': dupId },
-              { $set: { 'partnerships.$[el].batsman1': primaryId } },
-              { arrayFilters: [{ 'el.batsman1': dupId }] }
-            ),
-            Innings.updateMany(
-              { 'partnerships.batsman2': dupId },
-              { $set: { 'partnerships.$[el].batsman2': primaryId } },
-              { arrayFilters: [{ 'el.batsman2': dupId }] }
-            ),
-            Match.updateMany(
-              { teamAPlayingXI: dupId },
-              { $set: { 'teamAPlayingXI.$[el]': primaryId } },
-              { arrayFilters: [{ el: dupId }] }
-            ),
-            Match.updateMany(
-              { teamBPlayingXI: dupId },
-              { $set: { 'teamBPlayingXI.$[el]': primaryId } },
-              { arrayFilters: [{ el: dupId }] }
-            ),
             Match.updateMany({ 'result.playerOfTheMatch': dupId }, { $set: { 'result.playerOfTheMatch': primaryId } }),
-            Team.updateMany(
-              { players: dupId },
-              { $set: { 'players.$[el]': primaryId } },
-              { arrayFilters: [{ el: dupId }] }
-            ),
           ]);
+
+          // Safely update array subdocuments / ObjectId arrays in JS without arrayFilters quirks
+          const affectedInnings = await Innings.find({
+            $or: [
+              { 'fallOfWickets.playerOut': dupId },
+              { 'partnerships.batsman1': dupId },
+              { 'partnerships.batsman2': dupId },
+            ],
+          });
+          for (const inn of affectedInnings) {
+            for (const fow of inn.fallOfWickets || []) {
+              if (String(fow.playerOut) === dupStr) fow.playerOut = primaryId;
+            }
+            for (const p of inn.partnerships || []) {
+              if (String(p.batsman1) === dupStr) p.batsman1 = primaryId;
+              if (String(p.batsman2) === dupStr) p.batsman2 = primaryId;
+            }
+            await inn.save();
+          }
+
+          const affectedMatches = await Match.find({
+            $or: [{ teamAPlayingXI: dupId }, { teamBPlayingXI: dupId }],
+          });
+          for (const m of affectedMatches) {
+            m.teamAPlayingXI = [...new Set((m.teamAPlayingXI || []).map((id) => (String(id) === dupStr ? String(primaryId) : String(id))))];
+            m.teamBPlayingXI = [...new Set((m.teamBPlayingXI || []).map((id) => (String(id) === dupStr ? String(primaryId) : String(id))))];
+            await m.save();
+          }
+
+          const affectedTeams = await Team.find({ players: dupId });
+          for (const t of affectedTeams) {
+            t.players = [...new Set((t.players || []).map((id) => (String(id) === dupStr ? String(primaryId) : String(id))))];
+            await t.save();
+          }
 
           await mergeBattingStats(dupId, primaryId);
           await mergeBowlingStats(dupId, primaryId);
@@ -219,6 +225,7 @@ async function promoteAndMergeGuestPlayers() {
           mergedCount += 1;
         } catch (dupErr) {
           logger.error(`Failed merging duplicate player ${dup.name} (${dup._id}): ${dupErr.message}`);
+          errors.push({ name: dup.name, id: String(dup._id), error: dupErr.message });
         }
       }
 
@@ -230,7 +237,7 @@ async function promoteAndMergeGuestPlayers() {
         `Player cleanup: promoted ${guestPlayers.length} guest player(s) and merged ${mergedCount} duplicate player(s).`
       );
     }
-    return { promoted: guestPlayers.length, merged: mergedCount };
+    return { promoted: guestPlayers.length, merged: mergedCount, errors };
   } catch (err) {
     logger.error(`promoteAndMergeGuestPlayers failed: ${err.message}`);
     return { promoted: 0, merged: 0, error: err.message };
