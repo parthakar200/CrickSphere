@@ -144,16 +144,16 @@
 }
 
 .live-match__overs-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
   height: 38px;
   padding: 0 0.9rem;
   border-radius: var(--radius-control);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-primary);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
   font-weight: 600;
   font-size: 0.82rem;
   cursor: pointer;
@@ -164,28 +164,61 @@
 
   &:hover,
   &--active {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-electric);
+    color: var(--color-electric);
+    background: var(--color-electric-soft);
   }
 }
 
 .live-match__overs-form {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
-.live-match__overs-input {
-  width: 90px;
-  height: 38px;
-  padding: 0 0.65rem;
+.live-match__overs-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-input, var(--bg-surface));
-  color: var(--text-primary);
-  font-size: 0.9rem;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+
+.live-match__step-btn {
+  width: 38px;
+  height: 38px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 1.15rem;
   font-weight: 600;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--color-electric-soft);
+    color: var(--color-electric);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+}
+
+.live-match__overs-input {
+  width: 64px;
+  height: 38px;
+  border: none;
+  border-left: 1px solid var(--color-border);
+  border-right: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
 }
 
 .live-match__finish-btn {

@@ -910,6 +910,11 @@ export class LiveMatch implements OnDestroy {
     }
   }
 
+  stepOvers(delta: number): void {
+    const next = (Number(this.newOversInput()) || this.minAllowedOvers()) + delta;
+    this.newOversInput.set(Math.max(this.minAllowedOvers(), next));
+  }
+
   saveOvers(): void {
     const overs = Math.floor(Number(this.newOversInput()));
     const min = this.minAllowedOvers();

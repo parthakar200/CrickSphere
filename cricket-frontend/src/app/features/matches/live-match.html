@@ -106,25 +106,46 @@
                 <div class="live-match__retire-card live-match__overs-card card-flat">
                   <h4>Change match overs</h4>
                   <p class="live-match__retire-hint">
-                    Update total overs per innings anytime (min {{ minAllowedOvers() }} based on balls bowled).
+                    Current: {{ m.overs }} overs • Minimum allowed: {{ minAllowedOvers() }}
                   </p>
                   <div class="live-match__overs-form">
-                    <input
-                      type="number"
-                      class="live-match__overs-input"
-                      [min]="minAllowedOvers()"
-                      [value]="newOversInput()"
-                      (input)="newOversInput.set(+$any($event.target).value)"
-                    />
-                    <button
-                      type="button"
-                      class="btn-primary"
-                      [disabled]="updatingOvers()"
-                      (click)="saveOvers()"
-                    >
-                      @if (updatingOvers()) { Saving... } @else { Save overs }
-                    </button>
-                    <button type="button" class="btn-ghost" (click)="editingOvers.set(false)">Cancel</button>
+                    <div class="live-match__overs-stepper">
+                      <button
+                        type="button"
+                        class="live-match__step-btn"
+                        [disabled]="newOversInput() <= minAllowedOvers()"
+                        (click)="stepOvers(-1)"
+                        aria-label="Decrease overs"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        class="live-match__overs-input"
+                        [min]="minAllowedOvers()"
+                        [value]="newOversInput()"
+                        (input)="newOversInput.set(+$any($event.target).value)"
+                      />
+                      <button
+                        type="button"
+                        class="live-match__step-btn"
+                        (click)="stepOvers(1)"
+                        aria-label="Increase overs"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <div class="live-match__retire-actions">
+                      <button
+                        type="button"
+                        class="retire-confirm-btn"
+                        [disabled]="updatingOvers()"
+                        (click)="saveOvers()"
+                      >
+                        @if (updatingOvers()) { Saving... } @else { Save }
+                      </button>
+                      <button type="button" class="retire-cancel-btn" (click)="editingOvers.set(false)">Cancel</button>
+                    </div>
                   </div>
                 </div>
               }
