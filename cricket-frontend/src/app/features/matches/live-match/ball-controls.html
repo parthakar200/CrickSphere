@@ -99,12 +99,27 @@
       @if (needsFielder()) {
         <label class="ball-controls__field">
           <span>Fielder</span>
-          <select [value]="fielderId()" (change)="fielderId.set($any($event.target).value)">
-            <option value="">Select fielder</option>
-            @for (player of bowlingRoster(); track player._id) {
-              <option [value]="player._id">{{ player.name }}</option>
+          <div class="player-suggest-wrap">
+            <input
+              type="text"
+              autocomplete="off"
+              placeholder="Select or type fielder name..."
+              [value]="fielderQuery()"
+              (focus)="fielderDropdownOpen.set(true)"
+              (blur)="fielderDropdownOpen.set(false)"
+              (input)="onFielderInput($any($event.target).value); fielderDropdownOpen.set(true)"
+            />
+            @if (fielderDropdownOpen() && fielderSuggestions().length > 0) {
+              <div class="player-suggest-list">
+                @for (player of fielderSuggestions(); track player._id) {
+                  <button type="button" class="player-suggest-item" (mousedown)="$event.preventDefault(); pickFielder(player)">
+                    <span>{{ player.name }}</span>
+                    <span class="player-suggest-role">{{ player.role }}</span>
+                  </button>
+                }
+              </div>
             }
-          </select>
+          </div>
         </label>
       }
     </div>

@@ -15,7 +15,7 @@ import { Ball, LiveScorecardData, RecordBallPayload } from '../../core/models/li
 import { TossForm } from './live-match/toss-form';
 import { OpeningPlayersForm, PlayerSelection } from './live-match/opening-players-form';
 import { NextBowlerForm } from './live-match/next-bowler-form';
-import { BallControls } from './live-match/ball-controls';
+import { BallControls, BallSubmitPayload } from './live-match/ball-controls';
 import { ScorecardDisplay } from './live-match/scorecard-display';
 import { NextBatterForm } from './live-match/next-batsman-form';
 import { PlayingXIForm } from './live-match/playing-xi-form';
@@ -769,13 +769,20 @@ export class LiveMatch implements OnDestroy {
     return ack;
   }
 
-  recordBall(payload: RecordBallPayload): void {
-    const inningsId = this.innings()?._id;
-    if (!inningsId) return;
+  async recordBall(submitted: BallSubmitPayload): Promise<void> {
+    const inn = this.innings();
+    if (!inn) return;
 
+    const { fielderName, ...payload } = submitted;
     this.ballSubmitting.set(true);
-    this.emitScoringEvent('ball:record', { matchId: this.matchId, inningsId, payload }).then((ack) => {
-      this.ballSubmitting.set(false);
+
+    try {
+      if (fielderName && payload.isWicket && payload.wicket && !payload.wicket.fielder) {
+        const bowlingTeamId = typeof inn.bowlingTeam === 'string' ? inn.bowlingTeam : (inn.bowlingTeam as Team)._id;
+        payload.wicket.fielder = await this.resolveOrCreatePlayer({ manualName: fielderName }, bowlingTeamId, 'batsman');
+      }
+
+      const ack = await this.emitScoringEvent('ball:record', { matchId: this.matchId, inningsId: inn._id, payload });
       if (!ack.success) {
         this.notifications.error(ack.message || 'Failed to record ball');
       } else {
@@ -784,7 +791,11 @@ export class LiveMatch implements OnDestroy {
         this.clearPendingSelections();
         // Note: `ball:scored` socket broadcast already calls `this.refresh()`, avoiding duplicate HTTP calls
       }
-    });
+    } catch {
+      this.notifications.error('Failed to add guest fielder');
+    } finally {
+      this.ballSubmitting.set(false);
+    }
   }
 
   swapBatsmen(): void {

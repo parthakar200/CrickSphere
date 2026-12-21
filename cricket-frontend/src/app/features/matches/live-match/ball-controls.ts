@@ -42,6 +42,8 @@ const FIELDER_DISMISSALS: DismissalType[] = ['caught', 'run-out', 'stumped'];
  * runsConceded calc (`runsScored + extra.runs` for wide/no-ball) only works
  * out correctly if the actual bat-runs and the penalty are kept distinct.
  */
+export type BallSubmitPayload = RecordBallPayload & { fielderName?: string };
+
 @Component({
   selector: 'app-ball-controls',
   imports: [],
@@ -54,10 +56,11 @@ export class BallControls {
   bowler = input.required<{ _id: string; name: string }>();
   battingRoster = input.required<TeamRosterPlayer[]>();
   bowlingRoster = input.required<TeamRosterPlayer[]>();
+  villagePlayers = input<TeamRosterPlayer[]>([]);
   submitting = input(false);
   swapping = input(false);
 
-  ballSubmit = output<RecordBallPayload>();
+  ballSubmit = output<BallSubmitPayload>();
   swapStrike = output<void>();
 
   selectedExtra = signal<ExtraType>('none');
@@ -67,6 +70,21 @@ export class BallControls {
   dismissalType = signal<DismissalType>('bowled');
   playerOutIsNonStriker = signal(false); // for run-out style dismissals at the non-striker's end
   fielderId = signal<string>('');
+  fielderQuery = signal<string>('');
+  fielderDropdownOpen = signal(false);
+
+  private fielderPool = computed(() => {
+    const roster = this.bowlingRoster();
+    const seen = new Set(roster.map((p) => p._id));
+    return [...roster, ...this.villagePlayers().filter((p) => !seen.has(p._id))];
+  });
+
+  fielderSuggestions = computed(() => {
+    const q = this.fielderQuery().trim().toLowerCase();
+    return this.fielderPool()
+      .filter((p) => !q || p.name.toLowerCase().includes(q))
+      .slice(0, 8);
+  });
 
   dismissalTypes = DISMISSAL_TYPES;
   extraOptions: ExtraType[] = ['wide', 'no-ball', 'bye', 'leg-bye'];
@@ -76,7 +94,7 @@ export class BallControls {
   needsByeStyleRuns = computed(() => ['bye', 'leg-bye', 'wide'].includes(this.selectedExtra()));
 
   canSubmit = computed(() => {
-    if (this.isWicket() && this.needsFielder() && !this.fielderId()) return false;
+    if (this.isWicket() && this.needsFielder() && !this.fielderId() && !this.fielderQuery().trim()) return false;
     const hasRunsEntered =
       this.selectedExtra() === 'none'
         ? this.batRuns() !== null
@@ -95,11 +113,26 @@ export class BallControls {
     this.batRuns.set(runs);
   }
 
+  onFielderInput(value: string): void {
+    this.fielderQuery.set(value);
+    const clean = value.trim().toLowerCase();
+    const match = this.fielderPool().find((p) => p.name.trim().toLowerCase() === clean);
+    this.fielderId.set(match ? match._id : '');
+  }
+
+  pickFielder(player: TeamRosterPlayer): void {
+    this.fielderQuery.set(player.name);
+    this.fielderId.set(player._id);
+    this.fielderDropdownOpen.set(false);
+  }
+
   toggleWicket(): void {
     this.isWicket.update((v) => !v);
     if (!this.isWicket()) {
       this.playerOutIsNonStriker.set(false);
       this.fielderId.set('');
+      this.fielderQuery.set('');
+      this.fielderDropdownOpen.set(false);
     }
   }
 
@@ -110,7 +143,7 @@ export class BallControls {
     const runsScored = extraType === 'none' || extraType === 'no-ball' ? this.batRuns() ?? 0 : 0;
     const extraRuns = this.needsByeStyleRuns() || this.isNoBall() ? this.extraRunsValue() : 0;
 
-    const payload: RecordBallPayload = {
+    const payload: BallSubmitPayload = {
       striker: this.striker()._id,
       nonStriker: this.nonStriker()._id,
       bowler: this.bowler()._id,
@@ -121,12 +154,16 @@ export class BallControls {
     };
 
     if (this.isWicket()) {
+      const cleanFielderName = this.fielderQuery().trim();
       payload.wicket = {
         dismissalType: this.dismissalType(),
         playerOut: this.isRunOutStyle() && this.playerOutIsNonStriker() ? this.nonStriker()._id : this.striker()._id,
         fielder: this.needsFielder() ? this.fielderId() || undefined : undefined,
         bowlerCredited: !NON_BOWLER_DISMISSALS.includes(this.dismissalType()),
       };
+      if (this.needsFielder() && !this.fielderId() && cleanFielderName) {
+        payload.fielderName = cleanFielderName;
+      }
     }
 
     this.ballSubmit.emit(payload);
@@ -141,5 +178,7 @@ export class BallControls {
     this.dismissalType.set('bowled');
     this.playerOutIsNonStriker.set(false);
     this.fielderId.set('');
+    this.fielderQuery.set('');
+    this.fielderDropdownOpen.set(false);
   }
 }
