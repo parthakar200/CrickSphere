@@ -21,5 +21,6 @@ router.delete('/:id', authenticate, authorize('admin'), idParamValidator, valida
 
 router.post('/sync', authenticate, authorize('admin'), playerController.syncPlayersController);
 router.post('/merge-duplicates', authenticate, authorize('admin'), playerController.mergeDuplicatePlayersController);
+router.post('/merge', authenticate, authorize('admin'), playerController.mergePlayers);
 
 module.exports = router;

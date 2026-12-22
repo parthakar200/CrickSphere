@@ -1,6 +1,18 @@
 
 
-const { Player, CareerStats, TournamentSquad } = require('../models');
+const {
+  Player,
+  CareerStats,
+  TournamentSquad,
+  Ball,
+  Over,
+  Innings,
+  Match,
+  BattingStats,
+  BowlingStats,
+  FieldingStats,
+} = require('../models');
+const { recomputeCareerStatsForPlayers } = require('../services/statsEngine');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { parseQueryOptions, buildPaginatedResponse } = require('../utils/queryHelpers');
@@ -156,6 +168,137 @@ const mergeDuplicatePlayersController = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Duplicate players merged successfully', data: result });
 });
 
+// POST /api/players/merge  { sourceId, targetId } — merge source player's stats/balls/matches into target player and remove source
+const mergePlayers = asyncHandler(async (req, res) => {
+  const { sourceId, targetId } = req.body;
+  if (!sourceId || !targetId) throw ApiError.badRequest('sourceId and targetId are required');
+  if (String(sourceId) === String(targetId)) throw ApiError.badRequest('Cannot merge a player into themselves');
+
+  const [source, target] = await Promise.all([Player.findById(sourceId), Player.findById(targetId)]);
+  if (!source || !target) throw ApiError.notFound('Source or target player not found');
+
+  await Promise.all([
+    Ball.updateMany({ striker: source._id }, { $set: { striker: target._id } }),
+    Ball.updateMany({ nonStriker: source._id }, { $set: { nonStriker: target._id } }),
+    Ball.updateMany({ bowler: source._id }, { $set: { bowler: target._id } }),
+    Ball.updateMany({ 'wicket.playerOut': source._id }, { $set: { 'wicket.playerOut': target._id } }),
+    Ball.updateMany({ 'wicket.fielder': source._id }, { $set: { 'wicket.fielder': target._id } }),
+    Over.updateMany({ bowler: source._id }, { $set: { bowler: target._id } }),
+    Innings.updateMany({ currentStrikerBatsman: source._id }, { $set: { currentStrikerBatsman: target._id } }),
+    Innings.updateMany({ currentNonStrikerBatsman: source._id }, { $set: { currentNonStrikerBatsman: target._id } }),
+    Innings.updateMany({ currentBowler: source._id }, { $set: { currentBowler: target._id } }),
+    Innings.updateMany(
+      { 'fallOfWickets.playerOut': source._id },
+      { $set: { 'fallOfWickets.$[f].playerOut': target._id } },
+      { arrayFilters: [{ 'f.playerOut': source._id }] }
+    ),
+    Innings.updateMany(
+      { 'partnerships.batsman1': source._id },
+      { $set: { 'partnerships.$[p].batsman1': target._id } },
+      { arrayFilters: [{ 'p.batsman1': source._id }] }
+    ),
+    Innings.updateMany(
+      { 'partnerships.batsman2': source._id },
+      { $set: { 'partnerships.$[p].batsman2': target._id } },
+      { arrayFilters: [{ 'p.batsman2': source._id }] }
+    ),
+    Match.updateMany({ manOfTheMatch: source._id }, { $set: { manOfTheMatch: target._id } }),
+    BattingStats.updateMany({ bowlerOut: source._id }, { $set: { bowlerOut: target._id } }),
+    BattingStats.updateMany({ fielderOut: source._id }, { $set: { fielderOut: target._id } }),
+  ]);
+
+  // Dedupe array references in Match Playing XIs and TournamentSquads
+  const matchesWithSource = await Match.find({
+    $or: [{ teamAPlayingXI: source._id }, { teamBPlayingXI: source._id }],
+  });
+  for (const m of matchesWithSource) {
+    const replaceArr = (arr) => {
+      const hasSource = arr.some((id) => String(id) === String(source._id));
+      if (!hasSource) return arr;
+      const filtered = arr.filter((id) => String(id) !== String(source._id));
+      if (!filtered.some((id) => String(id) === String(target._id))) filtered.push(target._id);
+      return filtered;
+    };
+    m.teamAPlayingXI = replaceArr(m.teamAPlayingXI || []);
+    m.teamBPlayingXI = replaceArr(m.teamBPlayingXI || []);
+    await m.save();
+  }
+
+  const squadsWithSource = await TournamentSquad.find({ player: source._id });
+  for (const sq of squadsWithSource) {
+    const targetExists = await TournamentSquad.findOne({
+      tournament: sq.tournament,
+      team: sq.team,
+      player: target._id,
+    });
+    if (targetExists) {
+      await sq.deleteOne();
+    } else {
+      sq.player = target._id;
+      await sq.save();
+    }
+  }
+
+  // Merge per-innings BattingStats / BowlingStats / FieldingStats without violating unique indexes
+  for (const srcRow of await BattingStats.find({ player: source._id })) {
+    const tgtRow = await BattingStats.findOne({ player: target._id, match: srcRow.match, innings: srcRow.innings });
+    if (tgtRow) {
+      tgtRow.runs += srcRow.runs;
+      tgtRow.ballsFaced += srcRow.ballsFaced;
+      tgtRow.fours += srcRow.fours;
+      tgtRow.sixes += srcRow.sixes;
+      if (srcRow.isOut) {
+        tgtRow.isOut = true;
+        tgtRow.dismissalType = srcRow.dismissalType;
+        tgtRow.bowlerOut = srcRow.bowlerOut || tgtRow.bowlerOut;
+        tgtRow.fielderOut = srcRow.fielderOut || tgtRow.fielderOut;
+      }
+      await tgtRow.save();
+      await srcRow.deleteOne();
+    } else {
+      srcRow.player = target._id;
+      await srcRow.save();
+    }
+  }
+
+  for (const srcRow of await BowlingStats.find({ player: source._id })) {
+    const tgtRow = await BowlingStats.findOne({ player: target._id, match: srcRow.match, innings: srcRow.innings });
+    if (tgtRow) {
+      tgtRow.ballsBowled += srcRow.ballsBowled;
+      tgtRow.dotBalls += srcRow.dotBalls;
+      tgtRow.wides += srcRow.wides;
+      tgtRow.noBalls += srcRow.noBalls;
+      tgtRow.runsConceded += srcRow.runsConceded;
+      tgtRow.wickets += srcRow.wickets;
+      await tgtRow.save();
+      await srcRow.deleteOne();
+    } else {
+      srcRow.player = target._id;
+      await srcRow.save();
+    }
+  }
+
+  for (const srcRow of await FieldingStats.find({ player: source._id })) {
+    const tgtRow = await FieldingStats.findOne({ player: target._id, match: srcRow.match });
+    if (tgtRow) {
+      tgtRow.catches += srcRow.catches;
+      tgtRow.runOuts += srcRow.runOuts;
+      tgtRow.stumpings += srcRow.stumpings;
+      await tgtRow.save();
+      await srcRow.deleteOne();
+    } else {
+      srcRow.player = target._id;
+      await srcRow.save();
+    }
+  }
+
+  await CareerStats.deleteOne({ player: source._id });
+  await source.deleteOne();
+  await recomputeCareerStatsForPlayers([target._id]);
+
+  res.json({ success: true, message: `Merged "${source.name}" into "${target.name}"`, data: target });
+});
+
 module.exports = {
   createPlayer,
   getPlayers,
@@ -164,4 +307,5 @@ module.exports = {
   deletePlayer,
   syncPlayersController,
   mergeDuplicatePlayersController,
+  mergePlayers,
 };

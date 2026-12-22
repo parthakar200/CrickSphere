@@ -1,42 +1,20 @@
 <div class="admin-page__header">
   <h2 class="font-display">Teams</h2>
-  <a routerLink="/admin/teams/new" class="admin-page__create-btn">
-    <span class="material-icons">add</span> New team
-  </a>
-</div>
-
-<!-- Tab switcher -->
-<div class="admin-tabs">
-  <button
-    type="button"
-    class="admin-tab"
-    [class.admin-tab--active]="activeTab() === 'all'"
-    (click)="activeTab.set('all')"
-  >
-    <span class="material-icons">groups</span>
-    All Teams
-    <span class="admin-tab__count">{{ teams().length }}</span>
-  </button>
-  <button
-    type="button"
-    class="admin-tab"
-    [class.admin-tab--active]="activeTab() === 'tournament'"
-    (click)="activeTab.set('tournament')"
-  >
-    <span class="material-icons">emoji_events</span>
-    Tournament Teams
-    <span class="admin-tab__count">{{ tournamentTeams().length }}</span>
-  </button>
-  <button
-    type="button"
-    class="admin-tab"
-    [class.admin-tab--active]="activeTab() === 'standalone'"
-    (click)="activeTab.set('standalone')"
-  >
-    <span class="material-icons">sports_cricket</span>
-    Standalone Teams
-    <span class="admin-tab__count">{{ standaloneTeams().length }}</span>
-  </button>
+  <div class="admin-page__actions">
+    <select
+      class="admin-filter-select"
+      aria-label="Filter teams"
+      [value]="activeTab()"
+      (change)="activeTab.set($any($event.target).value)"
+    >
+      <option value="all">All Teams ({{ teams().length }})</option>
+      <option value="tournament">Tournament Teams ({{ tournamentTeams().length }})</option>
+      <option value="standalone">Local Teams ({{ standaloneTeams().length }})</option>
+    </select>
+    <a routerLink="/admin/teams/new" class="admin-page__create-btn">
+      <span class="material-icons">add</span> New team
+    </a>
+  </div>
 </div>
 
 @if (teams().length === 0) {
@@ -129,14 +107,14 @@
     </section>
   }
 
-  <!-- ── Section 2: Standalone Teams ── -->
+  <!-- ── Section 2: Local Teams ── -->
   @if (activeTab() === 'all' || activeTab() === 'standalone') {
     <section class="admin-section">
       <div class="admin-section__header">
         <div class="admin-section__title-wrap">
           <h3 class="admin-section__title">
             <span class="material-icons">sports_cricket</span>
-            Standalone Teams
+            Local Teams
             <span class="admin-section__count">{{ standaloneTeams().length }}</span>
           </h3>
           <p class="admin-section__subtitle">
@@ -148,7 +126,7 @@
       @if (standaloneTeams().length === 0) {
         <div class="admin-empty admin-empty--card">
           <span class="material-icons">sports_cricket</span>
-          <p>No standalone teams yet. Teams created for Single Match mode will appear here.</p>
+          <p>No local teams yet. Teams created for Single Match mode will appear here.</p>
         </div>
       } @else {
         <div class="admin-table-wrap">
@@ -173,7 +151,7 @@
                   <td>{{ team.homeGround || '—' }}</td>
                   <td>
                     <span class="team-squad__na">
-                      — Standalone (no player binding)
+                      — Local (no player binding)
                     </span>
                   </td>
                   <td>

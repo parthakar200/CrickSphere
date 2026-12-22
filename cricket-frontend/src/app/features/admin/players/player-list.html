@@ -5,6 +5,35 @@
   </a>
 </div>
 
+@if (mergeSource(); as src) {
+  <div class="admin-merge-bar">
+    <span class="admin-merge-bar__label">
+      Merge <strong>{{ src.name }}</strong> into:
+    </span>
+    <select
+      class="admin-filter-select"
+      [value]="mergeTargetId()"
+      (change)="mergeTargetId.set($any($event.target).value)"
+    >
+      <option value="">Select target player...</option>
+      @for (p of mergeTargets(); track p._id) {
+        <option [value]="p._id">{{ p.name }} ({{ p.role }})</option>
+      }
+    </select>
+    <button
+      type="button"
+      class="admin-page__create-btn"
+      [disabled]="!mergeTargetId() || merging()"
+      (click)="confirmMerge()"
+    >
+      @if (merging()) { Merging... } @else { Merge &amp; remove {{ src.name }} }
+    </button>
+    <button type="button" class="admin-table__icon-btn" (click)="mergeSource.set(null)" title="Cancel">
+      <span class="material-icons">close</span>
+    </button>
+  </div>
+}
+
 @if (players().length === 0) {
   <div class="admin-empty">
     <span class="material-icons">sports_cricket</span>
@@ -35,6 +64,9 @@
             </td>
             <td>
               <div class="admin-table__actions">
+                <button type="button" class="admin-table__icon-btn" title="Merge into another player" (click)="openMerge(player)">
+                  <span class="material-icons">merge_type</span>
+                </button>
                 <a [routerLink]="['/admin/players', player._id, 'edit']" class="admin-table__icon-btn" title="Edit">
                   <span class="material-icons">edit</span>
                 </a>

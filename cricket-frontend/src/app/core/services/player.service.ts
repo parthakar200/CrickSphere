@@ -41,4 +41,8 @@ export class PlayerService {
   delete(id: string): Observable<ApiResponse<null>> {
     return this.api.delete<ApiResponse<null>>(`/players/${id}`);
   }
+
+  merge(sourceId: string, targetId: string): Observable<ApiResponse<Player>> {
+    return this.api.post<ApiResponse<Player>>('/players/merge', { sourceId, targetId });
+  }
 }
