@@ -161,11 +161,11 @@
 }
 
 .viewer-access-card {
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-emerald);
-  border-radius: var(--radius-surface);
-  padding: 1.25rem;
-  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.08);
+  background: transparent;
+  border: none;
+  border-radius: 14px;
+  padding: 0.25rem 0;
+  box-shadow: none;
 }
 
 .viewer-access-card__header {
