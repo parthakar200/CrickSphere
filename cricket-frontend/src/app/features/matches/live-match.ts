@@ -472,6 +472,11 @@ export class LiveMatch implements OnDestroy {
       for (const ref of [inn.currentStrikerBatsman, inn.currentNonStrikerBatsman, inn.currentBowler]) {
         if (ref && typeof ref !== 'string') map[ref._id] = ref.name;
       }
+      for (const ov of inn.overs ?? []) {
+        if (ov && typeof ov !== 'string' && ov.bowler && typeof ov.bowler !== 'string') {
+          map[ov.bowler._id] = ov.bowler.name;
+        }
+      }
     }
     for (const [id, p] of Object.entries(this.guestPlayersMap())) {
       map[id] = p.name;

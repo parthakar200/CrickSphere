@@ -586,7 +586,10 @@ async function buildLiveScorecardPayload(matchId) {
         { path: 'currentBowler', select: 'name' },
         {
           path: 'overs',
-          populate: { path: 'balls', options: { sort: { createdAt: 1 } } },
+          populate: [
+            { path: 'bowler', select: 'name' },
+            { path: 'balls', options: { sort: { createdAt: 1 } } },
+          ],
         },
       ],
     })

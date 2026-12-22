@@ -80,7 +80,7 @@ export interface Over {
   _id: string;
   innings: string;
   overNumber: number;
-  bowler: string;
+  bowler: string | { _id: string; name: string };
   balls: import('./live-match.model').Ball[];
   runsConceded: number;
   wicketsTaken: number;

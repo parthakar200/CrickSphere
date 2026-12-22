@@ -62,11 +62,17 @@ export class ScorecardDisplay {
     return Array.from(groups.entries())
       .sort(([a], [b]) => a - b)
       .slice(-2)
-      .map(([overNumber, balls]) => ({
-        overNumber,
-        runs: balls.reduce((sum, b) => sum + b.totalRuns, 0),
-        balls,
-      }));
+      .map(([overNumber, balls]) => {
+        const lastBall = balls[balls.length - 1];
+        const resolved = lastBall?.bowler ? this.nameFor(lastBall.bowler) : '';
+        const bowlerName = resolved && resolved !== '...' ? resolved : `Ov ${overNumber}`;
+        return {
+          overNumber,
+          bowlerName,
+          runs: balls.reduce((sum, b) => sum + b.totalRuns, 0),
+          balls,
+        };
+      });
   });
 
   statsFor(playerId: string | undefined | null): BattingStatRow | null {

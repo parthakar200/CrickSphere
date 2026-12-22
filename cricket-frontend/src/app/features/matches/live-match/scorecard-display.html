@@ -119,7 +119,7 @@
       @for (ov of recentOvers(); track ov.overNumber) {
       <div class="scorecard__over-group">
         <div class="scorecard__over-meta">
-          <span class="scorecard__over-label font-mono">Ov {{ ov.overNumber }}</span>
+          <span class="scorecard__over-label">{{ ov.bowlerName }}</span>
           <span class="scorecard__over-runs font-mono">{{ ov.runs }} runs</span>
         </div>
         <div class="scorecard__balls">
