@@ -50,4 +50,10 @@ export class PlayerProfile {
     const f = this.careerStats()?.fielding;
     return !!f && (f.catches > 0 || f.runOuts > 0 || f.stumpings > 0);
   };
+
+  formatOvers(balls: number): string {
+    const whole = Math.floor((balls || 0) / 6);
+    const rem = (balls || 0) % 6;
+    return `${whole}.${rem}`;
+  }
 }

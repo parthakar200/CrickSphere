@@ -1,42 +1,20 @@
 <div class="team-browse">
   <header class="team-browse__header">
-    <h1 class="font-display">Teams</h1>
-    <p>Browse tournament rosters and standalone exhibition clubs.</p>
+    <div>
+      <h1 class="font-display">Teams</h1>
+      <p>Browse tournament rosters and local clubs.</p>
+    </div>
+    <select
+      class="team-browse__filter-select"
+      aria-label="Filter teams"
+      [value]="activeTab()"
+      (change)="activeTab.set($any($event.target).value)"
+    >
+      <option value="all">All Teams ({{ teams().length }})</option>
+      <option value="tournament">Tournament Teams ({{ tournamentTeams().length }})</option>
+      <option value="standalone">Local Teams ({{ standaloneTeams().length }})</option>
+    </select>
   </header>
-
-  <!-- Filter tabs -->
-  <div class="team-browse__tabs">
-    <button
-      type="button"
-      class="team-browse__tab"
-      [class.team-browse__tab--active]="activeTab() === 'all'"
-      (click)="activeTab.set('all')"
-    >
-      <span class="material-icons">groups</span>
-      All Teams
-      <span class="team-browse__tab-count">{{ teams().length }}</span>
-    </button>
-    <button
-      type="button"
-      class="team-browse__tab"
-      [class.team-browse__tab--active]="activeTab() === 'tournament'"
-      (click)="activeTab.set('tournament')"
-    >
-      <span class="material-icons">emoji_events</span>
-      Tournament Teams
-      <span class="team-browse__tab-count">{{ tournamentTeams().length }}</span>
-    </button>
-    <button
-      type="button"
-      class="team-browse__tab"
-      [class.team-browse__tab--active]="activeTab() === 'standalone'"
-      (click)="activeTab.set('standalone')"
-    >
-      <span class="material-icons">sports_cricket</span>
-      Standalone Teams
-      <span class="team-browse__tab-count">{{ standaloneTeams().length }}</span>
-    </button>
-  </div>
 
   @if (isLoading()) {
     <div class="app-loading-state">
@@ -100,13 +78,13 @@
       </section>
     }
 
-    <!-- ── Section 2: Standalone Teams ── -->
+    <!-- ── Section 2: Local Teams ── -->
     @if (activeTab() === 'all' || activeTab() === 'standalone') {
       <section class="team-browse__section">
         <div class="team-browse__section-header">
           <div class="team-browse__section-title">
             <span class="material-icons">sports_cricket</span>
-            <h2>Standalone Teams</h2>
+            <h2>Local Teams</h2>
             <span class="team-browse__count-badge">{{ standaloneTeams().length }}</span>
           </div>
           <p class="team-browse__section-sub">
@@ -117,7 +95,7 @@
         @if (standaloneTeams().length === 0) {
           <div class="team-browse__empty-card">
             <span class="material-icons">sports_cricket</span>
-            <p>No standalone teams found.</p>
+            <p>No local teams found.</p>
           </div>
         } @else {
           <div class="team-browse__grid">
@@ -130,7 +108,7 @@
                   <div class="team-card__top">
                     <strong>{{ team.name }}</strong>
                     <span class="team-card__tag team-card__tag--standalone">
-                      Standalone
+                      Local
                     </span>
                   </div>
                   <span class="team-card__meta">{{ team.shortName }}</span>

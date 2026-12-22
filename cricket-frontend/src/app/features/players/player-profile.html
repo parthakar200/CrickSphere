@@ -67,7 +67,7 @@
           <h2 class="font-display">Bowling</h2>
           <div class="stat-section__grid">
             <div class="stat-pill"><span>{{ stats.bowling.wickets }}</span><small>Wickets</small></div>
-            <div class="stat-pill"><span>{{ (stats.bowling.ballsBowled / 6) | number: '1.1-1' }}</span><small>Overs</small></div>
+            <div class="stat-pill"><span>{{ formatOvers(stats.bowling.ballsBowled) }}</span><small>Overs</small></div>
             <div class="stat-pill"><span>{{ stats.bowling.runsConceded }}</span><small>Runs Conceded</small></div>
             <div class="stat-pill"><span>{{ stats.bowling.average != null ? (stats.bowling.average | number: '1.2-2') : '—' }}</span><small>Average</small></div>
             <div class="stat-pill"><span>{{ stats.bowling.economy | number: '1.2-2' }}</span><small>Economy</small></div>
