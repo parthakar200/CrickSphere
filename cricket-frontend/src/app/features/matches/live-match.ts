@@ -1,6 +1,6 @@
 
 
-import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -393,6 +393,10 @@ export class LiveMatch implements OnDestroy {
     return this.data()?.battingStats?.find((s) => s.player === playerId) ?? null;
   }
 
+  scorecardAnchor = viewChild<ElementRef<HTMLElement>>('scorecardAnchor');
+  showFloatingScore = signal(false);
+  floatingTopPx = signal(64);
+
   // battingTeamRoster = computed<TeamRosterPlayer[]>(() => {
   //   const inn = this.innings();
   //   const match = this.match();
@@ -644,6 +648,26 @@ export class LiveMatch implements OnDestroy {
 
   constructor() {
     this.socket.joinMatch(this.matchId);
+
+    effect((onCleanup) => {
+      const anchor = this.scorecardAnchor()?.nativeElement;
+      if (!anchor || typeof IntersectionObserver === 'undefined') {
+        this.showFloatingScore.set(false);
+        return;
+      }
+      const scrollRoot = anchor.closest('.shell__content');
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          const rootTop = entry.rootBounds?.top ?? 0;
+          this.floatingTopPx.set(Math.round(rootTop + 6));
+          this.showFloatingScore.set(!entry.isIntersecting && entry.boundingClientRect.top < rootTop);
+        },
+        { root: scrollRoot, threshold: 0.1 }
+      );
+      observer.observe(anchor);
+      onCleanup(() => observer.disconnect());
+    });
 
     // Restore pending opener / next-batsman / next-bowler selections if user navigated away before recording a ball
     effect(() => {

@@ -48,52 +48,54 @@
         <p class="live-match__waiting">Waiting for the toss.</p>
       }
     }@else {
-      @if (innings(); as inn) {
-        <div class="live-match__sticky-bar" aria-label="Live score summary">
-          <div class="live-match__sticky-top">
-            <div class="live-match__sticky-score-wrap">
-              @if (battingTeamShort()) {
-                <span class="live-match__sticky-team">{{ battingTeamShort() }}</span>
-              }
-              <span class="live-match__sticky-score font-mono">
-                {{ inn.totalRuns }}/{{ inn.totalWickets }}
-              </span>
-              <span class="live-match__sticky-overs font-mono">
-                ({{ inn.totalOvers }}/{{ m.overs }} ov)
+      @if (canScore() && m.status !== 'completed' && showFloatingScore()) {
+        @if (innings(); as inn) {
+          <div class="live-match__sticky-bar" [style.top.px]="floatingTopPx()" aria-label="Live score summary">
+            <div class="live-match__sticky-top">
+              <div class="live-match__sticky-score-wrap">
+                @if (battingTeamShort()) {
+                  <span class="live-match__sticky-team">{{ battingTeamShort() }}</span>
+                }
+                <span class="live-match__sticky-score font-mono">
+                  {{ inn.totalRuns }}/{{ inn.totalWickets }}
+                </span>
+                <span class="live-match__sticky-overs font-mono">
+                  ({{ inn.totalOvers }}/{{ m.overs }} ov)
+                </span>
+              </div>
+              <span class="live-match__sticky-crr font-mono">
+                CRR {{ data()?.runRate ?? 0 }}
               </span>
             </div>
-            <span class="live-match__sticky-crr font-mono">
-              CRR {{ data()?.runRate ?? 0 }}
-            </span>
+            @if (currentStriker() || currentNonStriker() || currentBowler()) {
+              <div class="live-match__sticky-players">
+                @if (currentStriker(); as s) {
+                  <span class="live-match__sticky-bat">
+                    <strong>{{ s.name }}*</strong>
+                    @if (batsmanStat(s._id); as st) {
+                      <span class="font-mono">{{ st.runs }}({{ st.ballsFaced }})</span>
+                    }
+                  </span>
+                }
+                @if (currentNonStriker(); as ns) {
+                  <span class="live-match__sticky-bat">
+                    {{ ns.name }}
+                    @if (batsmanStat(ns._id); as nst) {
+                      <span class="font-mono">{{ nst.runs }}({{ nst.ballsFaced }})</span>
+                    }
+                  </span>
+                }
+                @if (currentBowler(); as b) {
+                  <span class="live-match__sticky-bowl">• {{ b.name }}</span>
+                }
+              </div>
+            }
           </div>
-          @if (currentStriker() || currentNonStriker() || currentBowler()) {
-            <div class="live-match__sticky-players">
-              @if (currentStriker(); as s) {
-                <span class="live-match__sticky-bat">
-                  <strong>{{ s.name }}*</strong>
-                  @if (batsmanStat(s._id); as st) {
-                    <span class="font-mono">{{ st.runs }}({{ st.ballsFaced }})</span>
-                  }
-                </span>
-              }
-              @if (currentNonStriker(); as ns) {
-                <span class="live-match__sticky-bat">
-                  {{ ns.name }}
-                  @if (batsmanStat(ns._id); as nst) {
-                    <span class="font-mono">{{ nst.runs }}({{ nst.ballsFaced }})</span>
-                  }
-                </span>
-              }
-              @if (currentBowler(); as b) {
-                <span class="live-match__sticky-bowl">• {{ b.name }}</span>
-              }
-            </div>
-          }
-        </div>
+        }
       }
 
       <div class="live-match__layout">
-         <a [routerLink]="['/matches', m._id]" class="live-match__scorecard-link" title="View full match detail">
+         <a #scorecardAnchor [routerLink]="['/matches', m._id]" class="live-match__scorecard-link" title="View full match detail">
         <app-scorecard-display
           [match]="m"
           [innings]="innings()"
