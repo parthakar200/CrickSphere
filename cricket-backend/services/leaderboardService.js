@@ -150,6 +150,13 @@ async function mostFours({ tournamentId, localityId, limit = 50 }) {
 
 // ---------------- BOWLING ----------------
 
+const cricketOversExpr = {
+  $add: [
+    { $floor: { $divide: ['$ballsBowled', 6] } },
+    { $divide: [{ $mod: ['$ballsBowled', 6] }, 10] },
+  ],
+};
+
 async function mostWickets({ tournamentId, localityId, limit = 50 }) {
   if (tournamentId || localityId) {
     const matchFilter = await buildMatchFilter(tournamentId, localityId);
@@ -168,7 +175,7 @@ async function mostWickets({ tournamentId, localityId, limit = 50 }) {
       {
         $addFields: {
           matches: { $size: '$matches' },
-          overs: { $divide: ['$ballsBowled', 6] },
+          overs: cricketOversExpr,
           average: {
             $cond: [{ $gt: ['$wickets', 0] }, { $divide: ['$runsConceded', '$wickets'] }, null],
           },
@@ -206,7 +213,7 @@ async function bestEconomy({ tournamentId, localityId, minOvers = 4, limit = 50 
       { $match: { ballsBowled: { $gte: minBalls } } },
       {
         $addFields: {
-          overs: { $divide: ['$ballsBowled', 6] },
+          overs: cricketOversExpr,
           economy: { $divide: ['$runsConceded', { $divide: ['$ballsBowled', 6] }] },
         },
       },

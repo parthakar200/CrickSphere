@@ -16,6 +16,40 @@
     </select>
   </header>
 
+  <!-- Filter tabs (laptop/desktop) -->
+  <div class="team-browse__tabs">
+    <button
+      type="button"
+      class="team-browse__tab"
+      [class.team-browse__tab--active]="activeTab() === 'all'"
+      (click)="activeTab.set('all')"
+    >
+      <span class="material-icons">groups</span>
+      All Teams
+      <span class="team-browse__tab-count">{{ teams().length }}</span>
+    </button>
+    <button
+      type="button"
+      class="team-browse__tab"
+      [class.team-browse__tab--active]="activeTab() === 'tournament'"
+      (click)="activeTab.set('tournament')"
+    >
+      <span class="material-icons">emoji_events</span>
+      Tournament Teams
+      <span class="team-browse__tab-count">{{ tournamentTeams().length }}</span>
+    </button>
+    <button
+      type="button"
+      class="team-browse__tab"
+      [class.team-browse__tab--active]="activeTab() === 'standalone'"
+      (click)="activeTab.set('standalone')"
+    >
+      <span class="material-icons">sports_cricket</span>
+      Local Teams
+      <span class="team-browse__tab-count">{{ standaloneTeams().length }}</span>
+    </button>
+  </div>
+
   @if (isLoading()) {
     <div class="app-loading-state">
       <div class="app-spinner"></div>
