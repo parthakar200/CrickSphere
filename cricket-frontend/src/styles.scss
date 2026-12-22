@@ -29,28 +29,28 @@ html {
 // component SCSS. Light and dark are distinct palettes, not simple inverses.
 // -----------------------------------------------------------------------------
 :root {
-  // Dark theme (default)
-  --color-bg: #0B0F1A;
-  --color-surface: #131A2C;
-  --color-surface-raised: #1A2238;
-  --color-border: #232C45;
+  // Dark theme — Stadium Emerald & Midnight (default)
+  --color-bg: #070B12;
+  --color-surface: #0F1624;
+  --color-surface-raised: #172033;
+  --color-border: #222F49;
 
   --color-text-primary: #F8FAFC;
-  --color-text-secondary: #94A3B8;
-  --color-text-tertiary: #475569;
+  --color-text-secondary: #A3B3C9;
+  --color-text-tertiary: #64748B;
 
-  --color-electric: #3B82F6;
-  --color-electric-soft: rgba(59, 130, 246, 0.15);
-  --color-purple: #8B5CF6;
-  --color-purple-soft: rgba(139, 92, 246, 0.15);
-  --color-emerald: #10B981;
-  --color-emerald-soft: rgba(16, 185, 129, 0.15);
-  --color-crimson: #EF4444;
-  --color-crimson-soft: rgba(239, 68, 68, 0.15);
+  --color-electric: #10B981;
+  --color-electric-soft: rgba(16, 185, 129, 0.16);
+  --color-purple: #818CF8;
+  --color-purple-soft: rgba(129, 140, 248, 0.16);
+  --color-emerald: #22C55E;
+  --color-emerald-soft: rgba(34, 197, 94, 0.16);
+  --color-crimson: #F43F5E;
+  --color-crimson-soft: rgba(244, 63, 94, 0.16);
   --color-amber: #F59E0B;
-  --color-amber-soft: rgba(245, 158, 11, 0.15);
+  --color-amber-soft: rgba(245, 158, 11, 0.16);
 
-  --glass-bg: rgba(19, 26, 44, 0.6);
+  --glass-bg: rgba(15, 22, 36, 0.78);
   --glass-border: rgba(255, 255, 255, 0.08);
   --glass-blur: 16px;
 
@@ -61,31 +61,35 @@ html {
   --radius-card: 16px;
   --radius-control: 10px;
 
-  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 10px 32px rgba(0, 0, 0, 0.42);
 }
 
 [data-theme='light'] {
-  --color-bg: #F7F8FB;
+  // Light theme — Outdoor Daylight (high-contrast for ground scoring)
+  --color-bg: #F3F6FA;
   --color-surface: #FFFFFF;
-  --color-surface-raised: #FFFFFF;
-  --color-border: #E2E8F0;
+  --color-surface-raised: #F8FAFC;
+  --color-border: #DCE4F0;
 
-  --color-text-primary: #0F172A;
+  --color-text-primary: #0B1220;
   --color-text-secondary: #475569;
-  --color-text-tertiary: #94A3B8;
+  --color-text-tertiary: #64748B;
 
-  --glass-bg: rgba(255, 255, 255, 0.7);
-  --glass-border: rgba(15, 23, 42, 0.06);
+  --color-electric: #059669;
+  --color-electric-soft: rgba(5, 150, 105, 0.12);
+  --color-purple: #4F46E5;
+  --color-purple-soft: rgba(79, 70, 229, 0.12);
+  --color-emerald: #16A34A;
+  --color-emerald-soft: rgba(22, 163, 74, 0.12);
+  --color-crimson: #E11D48;
+  --color-crimson-soft: rgba(225, 29, 72, 0.12);
+  --color-amber: #D97706;
+  --color-amber-soft: rgba(217, 119, 6, 0.12);
+
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(15, 23, 42, 0.08);
 
   --shadow-card: 0 4px 20px rgba(15, 23, 42, 0.08);
-
-  // Accent colors stay the same hue in both themes (brand consistency); only
-  // the surfaces/text shift. Soft variants get a touch more opaque on light.
-  --color-electric-soft: rgba(59, 130, 246, 0.1);
-  --color-purple-soft: rgba(139, 92, 246, 0.1);
-  --color-emerald-soft: rgba(16, 185, 129, 0.1);
-  --color-crimson-soft: rgba(239, 68, 68, 0.1);
-  --color-amber-soft: rgba(245, 158, 11, 0.1);
 }
 
 html, body {

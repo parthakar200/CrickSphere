@@ -4,6 +4,12 @@
   flex-direction: column;
   gap: 1rem;
   max-width: 480px;
+
+  @media (max-width: 640px) {
+    max-width: 100%;
+    padding: 1rem;
+    gap: 0.9rem;
+  }
 }
 
 .ball-controls__current {
@@ -75,10 +81,20 @@
   display: flex;
   gap: 0.4rem;
   flex-wrap: wrap;
+
+  @media (max-width: 640px) {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.35rem;
+  }
 }
 
 .ball-controls__chip {
-  padding: 0.4rem 0.8rem;
+  padding: 0.45rem 0.75rem;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 999px;
   border: 1px solid var(--color-border);
   background: var(--color-bg);
@@ -87,6 +103,11 @@
   font-weight: 600;
   cursor: pointer;
   text-transform: capitalize;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+
+  &:active {
+    transform: scale(0.96);
+  }
 
   &:hover {
     border-color: var(--color-amber);
@@ -106,14 +127,19 @@
 }
 
 .ball-controls__run-btn {
-  height: 42px;
+  height: 46px;
   border-radius: var(--radius-control);
   border: 1px solid var(--color-border);
   background: var(--color-bg);
   color: var(--color-text-primary);
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+
+  &:active {
+    transform: scale(0.95);
+  }
 
   &:hover {
     border-color: var(--color-electric);
