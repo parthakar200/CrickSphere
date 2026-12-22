@@ -107,22 +107,27 @@
     </div>
   }
 
-  @if (currentOverBalls().length > 0) {
+  @if (recentOvers().length > 0) {
   <div class="scorecard__recent">
-    <small>This over</small>
-    <span class="scorecard__partnership">{{bowler()?.name}}</span>
-    <div class="scorecard__balls">
-      @for (ball of currentOverBalls(); track ball._id) {
-      <span class="ball-chip" [class]="ballClass(ball)">{{ ballDisplay(ball) }}</span>
+    <div class="scorecard__recent-header">
+      <small>{{ currentOverBalls().length > 0 ? 'This over & last over' : 'Last 2 overs' }}</small>
+      @if (currentOverBalls().length > 0 && bowler()?.name) {
+        <span class="scorecard__partnership">{{ bowler()?.name }}</span>
       }
     </div>
-  </div>
-  } @else if (recentBalls().length > 0) {
-  <div class="scorecard__recent">
-    <small>Recent balls</small>
-    <div class="scorecard__balls">
-      @for (ball of recentBalls(); track ball._id) {
-      <span class="ball-chip" [class]="ballClass(ball)">{{ ballDisplay(ball) }}</span>
+    <div class="scorecard__overs-list">
+      @for (ov of recentOvers(); track ov.overNumber) {
+      <div class="scorecard__over-group">
+        <div class="scorecard__over-meta">
+          <span class="scorecard__over-label font-mono">Ov {{ ov.overNumber }}</span>
+          <span class="scorecard__over-runs font-mono">{{ ov.runs }} runs</span>
+        </div>
+        <div class="scorecard__balls">
+          @for (ball of ov.balls; track ball._id) {
+          <span class="ball-chip" [class]="ballClass(ball)">{{ ballDisplay(ball) }}</span>
+          }
+        </div>
+      </div>
       }
     </div>
   </div>

@@ -51,6 +51,24 @@ export class ScorecardDisplay {
   /** Genuinely scoped to the CURRENT over only — what "This Over" actually means. */
   currentOverBalls = computed(() => this.recentBalls().filter((b) => b.overNumber === this.currentOverNumber()));
 
+  /** Last 2 overs grouped by overNumber so each over's balls (including wides/no-balls) are clearly separated. */
+  recentOvers = computed(() => {
+    const groups = new Map<number, Ball[]>();
+    for (const b of this.recentBalls()) {
+      const list = groups.get(b.overNumber) ?? [];
+      list.push(b);
+      groups.set(b.overNumber, list);
+    }
+    return Array.from(groups.entries())
+      .sort(([a], [b]) => a - b)
+      .slice(-2)
+      .map(([overNumber, balls]) => ({
+        overNumber,
+        runs: balls.reduce((sum, b) => sum + b.totalRuns, 0),
+        balls,
+      }));
+  });
+
   statsFor(playerId: string | undefined | null): BattingStatRow | null {
     if (!playerId) return null;
     return this.battingStats().find((s) => s.player === playerId) ?? null;

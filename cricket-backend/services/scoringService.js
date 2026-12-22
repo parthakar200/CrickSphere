@@ -611,8 +611,8 @@ async function buildLiveScorecardPayload(matchId) {
     }
   }
 
-  const allBalls = (currentInnings?.overs || []).flatMap((o) => o.balls || []);
-  const recentBalls = allBalls.slice(-12);
+  const recentOvers = (currentInnings?.overs || []).slice(-2);
+  const recentBalls = recentOvers.flatMap((o) => o.balls || []);
   const activePartnership = currentInnings?.partnerships?.find((p) => p.isActive) || null;
 
   const battingStats = currentInnings
