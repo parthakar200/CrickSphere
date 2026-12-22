@@ -20,6 +20,13 @@ export class PlayerList {
   private playersResult = refetchableList(() => this.playerService.list({ limit: 500 }), null);
 
   players = () => this.playersResult.data()?.data ?? [];
+  searchQuery = signal('');
+  filteredPlayers = computed(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    const list = this.players();
+    if (!q) return list;
+    return list.filter((p) => p.name.toLowerCase().includes(q) || p.role.toLowerCase().includes(q));
+  });
   mergeSource = signal<Player | null>(null);
   mergeTargetId = signal<string>('');
   merging = signal(false);

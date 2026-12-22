@@ -1,29 +1,54 @@
 <div class="admin-page__header">
   <h2 class="font-display">Players</h2>
-  <a routerLink="/admin/players/new" class="admin-page__create-btn">
-    <span class="material-icons">add</span> New player
-  </a>
+  <div class="admin-page__actions">
+    <input
+      type="search"
+      class="admin-filter-select"
+      placeholder="Search players..."
+      [value]="searchQuery()"
+      (input)="searchQuery.set($any($event.target).value)"
+    />
+    <a routerLink="/admin/players/new" class="admin-page__create-btn">
+      <span class="material-icons">add</span> New player
+    </a>
+  </div>
 </div>
 
 @if (mergeSource(); as src) {
-<div class="admin-merge-bar">
-  <span class="admin-merge-bar__label">
-    Merge <strong>{{ src.name }}</strong> into:
-  </span>
-  <select class="admin-filter-select" [value]="mergeTargetId()" (change)="mergeTargetId.set($any($event.target).value)">
-    <option value="">Select target player...</option>
-    @for (p of mergeTargets(); track p._id) {
-    <option [value]="p._id">{{ p.name }} ({{ p.role }})</option>
-    }
-  </select>
-  <button type="button" class="admin-page__create-btn" [disabled]="!mergeTargetId() || merging()"
-    (click)="confirmMerge()">
-    @if (merging()) { Merging... } @else { Merge &amp; remove {{ src.name }} }
-  </button>
-  <button type="button" class="admin-table__icon-btn" (click)="mergeSource.set(null)" title="Cancel">
-    <span class="material-icons">close</span>
-  </button>
-</div>
+  <div class="admin-modal-backdrop" (click)="mergeSource.set(null)">
+    <div class="admin-modal" (click)="$event.stopPropagation()">
+      <div class="admin-modal__header">
+        <h3>Merge duplicate player</h3>
+        <button type="button" class="admin-table__icon-btn" (click)="mergeSource.set(null)" title="Close">
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+      <p class="admin-modal__desc">
+        Move all matches, balls, and stats from <strong>{{ src.name }}</strong> into:
+      </p>
+      <select
+        class="admin-filter-select admin-modal__select"
+        [value]="mergeTargetId()"
+        (change)="mergeTargetId.set($any($event.target).value)"
+      >
+        <option value="">Select target player...</option>
+        @for (p of mergeTargets(); track p._id) {
+          <option [value]="p._id">{{ p.name }} ({{ p.role }})</option>
+        }
+      </select>
+      <div class="admin-modal__actions">
+        <button type="button" class="admin-modal__cancel" (click)="mergeSource.set(null)">Cancel</button>
+        <button
+          type="button"
+          class="admin-page__create-btn"
+          [disabled]="!mergeTargetId() || merging()"
+          (click)="confirmMerge()"
+        >
+          @if (merging()) { Merging... } @else { Merge &amp; remove {{ src.name }} }
+        </button>
+      </div>
+    </div>
+  </div>
 }
 
 @if (players().length === 0) {
@@ -44,7 +69,7 @@
       </tr>
     </thead>
     <tbody>
-      @for (player of players(); track player._id) {
+      @for (player of filteredPlayers(); track player._id) {
       <tr>
         <td>{{ player.name }}</td>
         <td><span class="admin-table__badge" [class]="roleBadgeClass(player.role)">{{ player.role }}</span></td>
