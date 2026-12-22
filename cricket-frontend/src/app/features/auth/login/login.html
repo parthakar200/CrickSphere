@@ -1,7 +1,10 @@
 <div class="auth-page">
   <div class="auth-page__hero">
     <div class="auth-page__hero-content">
-      <span class="material-icons auth-page__hero-icon">sports_cricket</span>
+      <div class="auth-page__brand-mark">
+        <span class="material-icons auth-page__hero-icon">sports_cricket</span>
+        <span class="auth-page__brand-tag">LIVE SCORING</span>
+      </div>
       <h1 class="font-display">CrickSphere</h1>
       <p>Local cricket tournaments, live ball-by-ball scoring, and community match records.</p>
 
@@ -10,24 +13,44 @@
         <span>Active Village: <strong>{{ localityService.selectedLocalityName() }}</strong></span>
       </div>
 
+      @if (heroStats().liveHeadline; as liveText) {
+        <div class="auth-page__live-pill">
+          <span class="auth-page__live-dot"></span>
+          <span>LIVE: {{ liveText }}</span>
+        </div>
+      }
+
       <div class="auth-page__stat-row">
         <div class="auth-page__stat">
-          <span class="font-display">187/4</span>
-          <small class="font-mono">18.2 OV</small>
+          <span class="font-display font-mono">{{ heroStats().loading ? '—' : heroStats().matches }}</span>
+          <small>Matches</small>
         </div>
         <div class="auth-page__stat">
-          <span class="font-display">9.84</span>
-          <small>CRR</small>
+          <span class="font-display font-mono">{{ heroStats().loading ? '—' : heroStats().teams }}</span>
+          <small>Teams</small>
         </div>
         <div class="auth-page__stat auth-page__stat--positive">
-          <span class="font-display">+1.42</span>
-          <small>NRR</small>
+          <span class="font-display font-mono">{{ heroStats().loading ? '—' : heroStats().players }}</span>
+          <small>Players</small>
         </div>
       </div>
     </div>
   </div>
 
   <div class="auth-page__form-side">
+    <div class="auth-mobile-brand">
+      <div class="auth-mobile-brand__top">
+        <span class="material-icons">sports_cricket</span>
+        <strong class="font-display">CrickSphere</strong>
+      </div>
+      @if (heroStats().liveHeadline; as liveText) {
+        <div class="auth-page__live-pill auth-page__live-pill--compact">
+          <span class="auth-page__live-dot"></span>
+          <span>{{ liveText }}</span>
+        </div>
+      }
+    </div>
+
     <div class="auth-card card-flat">
 
       <!-- ================= 1. SPECTATOR MODE (DEFAULT) ================= -->
@@ -68,29 +91,45 @@
           </div>
         </div>
 
-        <!-- TWO OPTIONS BELOW: SIGN IN & SIGN UP -->
-        <div class="auth-separator">
-          <span>OFFICIAL ACCESS (SCORER / ADMIN)</span>
-        </div>
+        <!-- COLLAPSIBLE OFFICIAL ACCESS TRIGGER + SLIDE-DOWN OPTIONS -->
+        <button
+          type="button"
+          class="official-toggle-btn"
+          [class.official-toggle-btn--open]="officialPanelOpen()"
+          (click)="officialPanelOpen.set(!officialPanelOpen())"
+          [attr.aria-expanded]="officialPanelOpen()"
+        >
+          <span class="official-toggle-btn__text">
+            <span class="material-icons">admin_panel_settings</span>
+            <span>Scorer / Admin Access</span>
+          </span>
+          <span class="material-icons official-toggle-btn__arrow">
+            {{ officialPanelOpen() ? 'keyboard_arrow_up' : 'keyboard_arrow_down' }}
+          </span>
+        </button>
 
-        <div class="auth-mode-options">
-          <button type="button" class="btn-mode-select btn-mode-signin" (click)="setMode('signin')">
-            <span class="material-icons">login</span>
-            <div class="btn-mode-select__text">
-              <strong>Sign In</strong>
-              <small>Existing scorer or admin login</small>
-            </div>
-            <span class="material-icons arrow">chevron_right</span>
-          </button>
+        <div class="official-slide" [class.official-slide--open]="officialPanelOpen()">
+          <div class="official-slide__inner">
+            <div class="auth-mode-options">
+              <button type="button" class="btn-mode-select btn-mode-signin" (click)="setMode('signin')">
+                <span class="material-icons">login</span>
+                <div class="btn-mode-select__text">
+                  <strong>Sign In</strong>
+                  <small>Existing scorer or admin login</small>
+                </div>
+                <span class="material-icons arrow">chevron_right</span>
+              </button>
 
-          <button type="button" class="btn-mode-select btn-mode-signup" (click)="setMode('signup')">
-            <span class="material-icons">add_location_alt</span>
-            <div class="btn-mode-select__text">
-              <strong>Sign Up</strong>
-              <small>Register new village & accounts</small>
+              <button type="button" class="btn-mode-select btn-mode-signup" (click)="setMode('signup')">
+                <span class="material-icons">add_location_alt</span>
+                <div class="btn-mode-select__text">
+                  <strong>Sign Up</strong>
+                  <small>Register new village &amp; accounts</small>
+                </div>
+                <span class="material-icons arrow">chevron_right</span>
+              </button>
             </div>
-            <span class="material-icons arrow">chevron_right</span>
-          </button>
+          </div>
         </div>
       }
 

@@ -1,10 +1,13 @@
 import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, of } from 'rxjs';
 import { AuthService } from '../../../core/services/auth.service';
 import { LocalityService } from '../../../core/services/locality.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { MatchService } from '../../../core/services/match.service';
+import { TeamService } from '../../../core/services/team.service';
+import { PlayerService } from '../../../core/services/player.service';
 
 export type AuthPageMode = 'spectator' | 'signin' | 'signup';
 
@@ -21,9 +24,22 @@ export class Login implements OnInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private notifications = inject(NotificationService);
+  private matchService = inject(MatchService);
+  private teamService = inject(TeamService);
+  private playerService = inject(PlayerService);
 
   // Active view: spectator (default) | signin | signup
   mode = signal<AuthPageMode>('spectator');
+  officialPanelOpen = signal(false);
+
+  // Real village stats for the hero panel
+  heroStats = signal<{
+    matches: number;
+    teams: number;
+    players: number;
+    liveHeadline: string | null;
+    loading: boolean;
+  }>({ matches: 0, teams: 0, players: 0, liveHeadline: null, loading: false });
 
   loading = signal(false);
   signingUp = signal(false);
@@ -67,6 +83,54 @@ export class Login implements OnInit {
           this.viewerLocalityId.set(currentLocId);
           this.viewerControl.setValue(currentLocId, { emitEvent: false });
         }
+        this.loadHeroStats();
+      }
+    });
+  }
+
+  private loadHeroStats(): void {
+    this.heroStats.update((s) => ({ ...s, loading: true }));
+    forkJoin({
+      matches: this.matchService.list({ limit: 5 }).pipe(catchError(() => of(null))),
+      teams: this.teamService.list({ limit: 1 }).pipe(catchError(() => of(null))),
+      players: this.playerService.list({ limit: 1 }).pipe(catchError(() => of(null))),
+    }).subscribe(({ matches, teams, players }) => {
+      const matchList = matches?.data ?? [];
+      const liveMatch = matchList.find((m) => m.status === 'live');
+      const totalMatches = matches?.pagination?.total ?? matchList.length;
+      const totalTeams = teams?.pagination?.total ?? (teams?.data?.length ?? 0);
+      const totalPlayers = players?.pagination?.total ?? (players?.data?.length ?? 0);
+
+      if (liveMatch) {
+        this.matchService
+          .getLiveScorecard(liveMatch._id)
+          .pipe(catchError(() => of(null)))
+          .subscribe((sc) => {
+            const inn = sc?.currentInnings;
+            const teamA = typeof liveMatch.teamA === 'string' ? '' : liveMatch.teamA?.shortName || liveMatch.teamA?.name;
+            const teamB = typeof liveMatch.teamB === 'string' ? '' : liveMatch.teamB?.shortName || liveMatch.teamB?.name;
+            const headline =
+              inn && teamA && teamB
+                ? `${teamA} vs ${teamB} • ${inn.totalRuns}/${inn.totalWickets} (${inn.totalOvers} ov)`
+                : teamA && teamB
+                ? `${teamA} vs ${teamB} • LIVE`
+                : liveMatch.name;
+            this.heroStats.set({
+              matches: totalMatches,
+              teams: totalTeams,
+              players: totalPlayers,
+              liveHeadline: headline,
+              loading: false,
+            });
+          });
+      } else {
+        this.heroStats.set({
+          matches: totalMatches,
+          teams: totalTeams,
+          players: totalPlayers,
+          liveHeadline: null,
+          loading: false,
+        });
       }
     });
   }
