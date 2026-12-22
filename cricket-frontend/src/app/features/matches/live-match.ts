@@ -382,6 +382,17 @@ export class LiveMatch implements OnDestroy {
     return manual ? this.resolvePlayerName(manual.bowler) : null;
   });
 
+  battingTeamShort = computed(() => {
+    const inn = this.innings();
+    if (!inn || typeof inn.battingTeam === 'string') return '';
+    return inn.battingTeam.shortName || inn.battingTeam.name;
+  });
+
+  batsmanStat(playerId: string | undefined | null) {
+    if (!playerId) return null;
+    return this.data()?.battingStats?.find((s) => s.player === playerId) ?? null;
+  }
+
   // battingTeamRoster = computed<TeamRosterPlayer[]>(() => {
   //   const inn = this.innings();
   //   const match = this.match();

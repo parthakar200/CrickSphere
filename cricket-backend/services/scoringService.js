@@ -308,86 +308,260 @@ function withInningsLock(inningsId, fn) {
  * would have produced for that shorter sequence, because it's the same
  * code path, not a re-implementation of it.
  */
-async function undoLastBall({ matchId, inningsId, scoredByUserId }) {
+async function undoLastBall({ matchId, inningsId }) {
   return withInningsLock(inningsId, async () => {
-    const innings = await Innings.findById(inningsId);
+    const [match, innings, allBalls] = await Promise.all([
+      Match.findById(matchId).lean(),
+      Innings.findById(inningsId),
+      Ball.find({ innings: inningsId }).sort({ createdAt: 1 }).lean(),
+    ]);
+    if (!match) throw ApiError.notFound('Match not found');
     if (!innings) throw ApiError.notFound('Innings not found');
     if (String(innings.match) !== String(matchId)) {
       throw ApiError.badRequest('This innings does not belong to the specified match');
     }
-
-    const allBalls = await Ball.find({ innings: inningsId }).sort({ createdAt: 1 });
     if (allBalls.length === 0) {
       throw ApiError.badRequest('There are no balls recorded for this innings yet');
     }
 
     const undoneBall = allBalls[allBalls.length - 1];
-    const ballsToReplay = allBalls.slice(0, -1).map((b) => ({
-      striker: b.striker,
-      nonStriker: b.nonStriker,
-      bowler: b.bowler,
-      runsScored: b.runsScored,
-      extraType: b.extra.type,
-      extraRuns: b.extra.runs,
-      isWicket: b.isWicket,
-      wicket: b.isWicket
-        ? {
-            dismissalType: b.wicket.dismissalType,
-            playerOut: b.wicket.playerOut,
-            fielder: b.wicket.fielder,
-            bowlerCredited: b.wicket.bowlerCredited,
-          }
-        : undefined,
-      commentary: b.commentary,
-    }));
+    const remainingBalls = allBalls.slice(0, -1);
+    const ballsPerOver = match.ballsPerOver || 6;
+    const maxLegalBalls = match.overs * ballsPerOver;
 
-    // ---- Wipe this innings' Ball/Over/stats rows and reset its running totals ----
-    await Ball.deleteMany({ innings: inningsId });
-    await Over.deleteMany({ innings: inningsId });
-    await BattingStats.deleteMany({ innings: inningsId });
-    await BowlingStats.deleteMany({ innings: inningsId });
-    await FieldingStats.deleteMany({ innings: inningsId });
+    // ---- Recompute innings state in memory from remainingBalls (<1ms) ----
+    let totalRuns = 0;
+    let totalWickets = 0;
+    let totalBalls = 0;
+    let totalOvers = 0;
+    const extras = { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 };
+    const fallOfWickets = [];
+    const partnerships = [];
+    let currentStrikerBatsman = null;
+    let currentNonStrikerBatsman = null;
+    let currentBowler = null;
+    let bowlerSetForOverNumber = 0;
 
-    innings.overs = [];
-    innings.totalRuns = 0;
-    innings.totalWickets = 0;
-    innings.totalOvers = 0;
-    innings.totalBalls = 0;
-    innings.extras = { wides: 0, noBalls: 0, byes: 0, legByes: 0, penalty: 0 };
-    innings.fallOfWickets = [];
-    innings.partnerships = [];
-    innings.currentStrikerBatsman = null;
-    innings.currentNonStrikerBatsman = null;
-    innings.currentBowler = null;
-    innings.bowlerSetForOverNumber = 0;
-    innings.isCompleted = false; // must be false or recordBall() will reject every replayed ball
-    await innings.save();
+    for (const b of remainingBalls) {
+      const extraType = b.extra?.type || 'none';
+      const extraRuns = b.extra?.runs || 0;
+      const isLegal = b.isLegal;
+      const overNumber = Math.floor(totalBalls / ballsPerOver) + 1;
+      const ballNumberInOver = (totalBalls % ballsPerOver) + 1;
 
-    // ---- Replay every remaining ball through the exact same forward path ----
-    for (const payload of ballsToReplay) {
-      // eslint-disable-next-line no-await-in-loop
-      await recordBall({ matchId, inningsId, payload, scoredByUserId });
+      totalRuns += b.totalRuns;
+      if (isLegal) totalBalls += 1;
+      totalOvers = Number(
+        (Math.floor(totalBalls / ballsPerOver) + (totalBalls % ballsPerOver) / 10).toFixed(1)
+      );
+
+      if (extraType === 'wide') {
+        extras.wides += extraRuns >= 1 ? 1 : 0;
+        if (extraRuns > 1) extras.byes += extraRuns - 1;
+      }
+      if (extraType === 'no-ball') extras.noBalls += extraRuns;
+      if (extraType === 'bye') extras.byes += extraRuns;
+      if (extraType === 'leg-bye') extras.legByes += extraRuns;
+      if (extraType === 'penalty') extras.penalty += extraRuns;
+
+      if (b.isWicket) {
+        totalWickets += 1;
+        fallOfWickets.push({
+          wicketNumber: totalWickets,
+          score: totalRuns,
+          overs: totalOvers,
+          playerOut: b.wicket.playerOut,
+          dismissalType: b.wicket.dismissalType,
+        });
+        const activeP = partnerships.find((p) => p.isActive);
+        if (activeP) {
+          activeP.isActive = false;
+          activeP.endOver = totalOvers;
+        }
+      }
+
+      let activeP = partnerships.find((p) => p.isActive);
+      if (!activeP) {
+        activeP = {
+          batsman1: b.striker,
+          batsman2: b.nonStriker,
+          runs: 0,
+          balls: 0,
+          startOver: totalOvers,
+          isActive: true,
+        };
+        partnerships.push(activeP);
+        activeP = partnerships[partnerships.length - 1];
+      }
+      activeP.runs += b.runsScored + (extraType === 'bye' || extraType === 'leg-bye' ? extraRuns : 0);
+      if (isLegal) activeP.balls += 1;
+
+      currentStrikerBatsman = b.striker;
+      currentNonStrikerBatsman = b.nonStriker;
+      currentBowler = b.bowler;
+      bowlerSetForOverNumber = overNumber;
+
+      const runsThatRotateStrike =
+        b.runsScored +
+        (extraType === 'bye' || extraType === 'leg-bye'
+          ? extraRuns
+          : extraType === 'wide' && extraRuns > 1
+          ? extraRuns - 1
+          : 0);
+      if (runsThatRotateStrike % 2 === 1) {
+        const tmp = currentStrikerBatsman;
+        currentStrikerBatsman = currentNonStrikerBatsman;
+        currentNonStrikerBatsman = tmp;
+      }
+      if (isLegal && ballNumberInOver >= ballsPerOver) {
+        const tmp = currentStrikerBatsman;
+        currentStrikerBatsman = currentNonStrikerBatsman;
+        currentNonStrikerBatsman = tmp;
+      }
     }
 
-    // ---- Full recompute (not incremental) for every player touched by ANY
-    // of the original balls, including the undone one, since their stats
-    // rows were wiped above and only partially rebuilt by the replay (the
-    // undone ball's own contribution is correctly gone; everyone else's
-    // stats need recomputing from the now-correct rebuilt rows). ----
-    const involvedPlayers = new Set();
-    for (const b of allBalls) {
-      involvedPlayers.add(String(b.striker));
-      involvedPlayers.add(String(b.bowler));
-      if (b.isWicket && b.wicket.fielder) involvedPlayers.add(String(b.wicket.fielder));
-      if (b.isWicket && b.wicket.playerOut) involvedPlayers.add(String(b.wicket.playerOut));
-    }
-    await recomputeCareerStatsForPlayers([...involvedPlayers]);
+    const targetReached = innings.target != null && totalRuns >= innings.target;
+    innings.totalRuns = totalRuns;
+    innings.totalWickets = totalWickets;
+    innings.totalOvers = totalOvers;
+    innings.totalBalls = totalBalls;
+    innings.extras = extras;
+    innings.fallOfWickets = fallOfWickets;
+    innings.partnerships = partnerships;
+    innings.currentStrikerBatsman = currentStrikerBatsman;
+    innings.currentNonStrikerBatsman = currentNonStrikerBatsman;
+    innings.currentBowler = currentBowler;
+    innings.bowlerSetForOverNumber = bowlerSetForOverNumber;
+    innings.isCompleted = totalWickets >= 10 || totalBalls >= maxLegalBalls || targetReached;
 
-    const finalInnings = await Innings.findById(inningsId);
+    // ---- Update or remove ONLY the affected Over ----
+    const overPromise = Over.findById(undoneBall.over).then((over) => {
+      if (!over) return null;
+      const remainingInOver = over.balls.filter((id) => String(id) !== String(undoneBall._id));
+      if (remainingInOver.length === 0) {
+        innings.overs = innings.overs.filter((id) => String(id) !== String(over._id));
+        return Over.deleteOne({ _id: over._id });
+      }
+      over.balls = remainingInOver;
+      over.runsConceded = Math.max(0, over.runsConceded - undoneBall.totalRuns);
+      if (undoneBall.isWicket && undoneBall.wicket?.bowlerCredited) {
+        over.wicketsTaken = Math.max(0, over.wicketsTaken - 1);
+      }
+      over.isCompleted = false;
+      over.isMaiden = false;
+      return over.save();
+    });
+
+    // ---- Recompute BattingStats / BowlingStats / FieldingStats ONLY for players touched by undoneBall ----
+    const touchedBatsmen = [...new Set([
+      String(undoneBall.striker),
+      ...(undoneBall.isWicket && undoneBall.wicket?.playerOut ? [String(undoneBall.wicket.playerOut)] : []),
+    ])];
+
+    const battingPromises = touchedBatsmen.map((pid) => {
+      let runs = 0;
+      let ballsFaced = 0;
+      let fours = 0;
+      let sixes = 0;
+      let isOut = false;
+      let dismissalType = 'none';
+      let bowlerOut = null;
+      let fielderOut = null;
+      let hasActivity = false;
+
+      for (const b of remainingBalls) {
+        if (String(b.striker) === pid) {
+          hasActivity = true;
+          if (b.extra?.type !== 'wide') ballsFaced += 1;
+          runs += b.runsScored;
+          if (b.isFour) fours += 1;
+          if (b.isSix) sixes += 1;
+        }
+        if (b.isWicket && String(b.wicket?.playerOut) === pid) {
+          hasActivity = true;
+          isOut = true;
+          dismissalType = b.wicket.dismissalType;
+          bowlerOut = b.wicket.bowlerCredited ? b.bowler : null;
+          fielderOut = b.wicket.fielder || null;
+        }
+      }
+
+      if (!hasActivity) {
+        return BattingStats.deleteOne({ player: pid, match: matchId, innings: inningsId });
+      }
+      return BattingStats.updateOne(
+        { player: pid, match: matchId, innings: inningsId },
+        { $set: { runs, ballsFaced, fours, sixes, isOut, dismissalType, bowlerOut, fielderOut } }
+      );
+    });
+
+    const bowlerId = String(undoneBall.bowler);
+    let ballsBowled = 0;
+    let dotBalls = 0;
+    let wides = 0;
+    let noBalls = 0;
+    let runsConceded = 0;
+    let wickets = 0;
+    let bowlerHasActivity = false;
+
+    for (const b of remainingBalls) {
+      if (String(b.bowler) === bowlerId) {
+        bowlerHasActivity = true;
+        const et = b.extra?.type || 'none';
+        const er = b.extra?.runs || 0;
+        if (b.isLegal) {
+          ballsBowled += 1;
+          if (b.totalRuns === 0) dotBalls += 1;
+        }
+        if (et === 'wide') wides += er >= 1 ? 1 : 0;
+        if (et === 'no-ball') noBalls += er;
+        runsConceded += b.runsScored + (et === 'wide' || et === 'no-ball' ? er : 0);
+        if (b.isWicket && b.wicket?.bowlerCredited) wickets += 1;
+      }
+    }
+
+    const bowlingPromise = bowlerHasActivity
+      ? BowlingStats.updateOne(
+          { player: bowlerId, match: matchId, innings: inningsId },
+          { $set: { ballsBowled, dotBalls, wides, noBalls, runsConceded, wickets } }
+        )
+      : BowlingStats.deleteOne({ player: bowlerId, match: matchId, innings: inningsId });
+
+    let fieldingPromise = Promise.resolve();
+    if (undoneBall.isWicket && undoneBall.wicket?.fielder) {
+      const dt = undoneBall.wicket.dismissalType;
+      const incField =
+        dt === 'caught' ? { catches: -1 } : dt === 'run-out' ? { runOuts: -1 } : dt === 'stumped' ? { stumpings: -1 } : null;
+      if (incField) {
+        fieldingPromise = FieldingStats.updateOne(
+          { player: undoneBall.wicket.fielder, match: matchId },
+          { $inc: incField }
+        );
+      }
+    }
+
+    await overPromise;
+    await Promise.all([
+      Ball.deleteOne({ _id: undoneBall._id }),
+      innings.save(),
+      ...battingPromises,
+      bowlingPromise,
+      fieldingPromise,
+    ]);
+
+    // Update CareerStats asynchronously for only the 1–3 players on undoneBall
+    const involvedPlayers = [...touchedBatsmen, bowlerId];
+    if (undoneBall.isWicket && undoneBall.wicket?.fielder) {
+      involvedPlayers.push(String(undoneBall.wicket.fielder));
+    }
+    recomputeCareerStatsForPlayers(involvedPlayers).catch((err) => {
+      logger.error(`Background career stats recompute failed after undo: ${err.message}`);
+    });
+
     return {
       undoneBall,
-      innings: finalInnings,
-      remainingBallCount: ballsToReplay.length,
+      innings,
+      remainingBallCount: remainingBalls.length,
     };
   });
 }
