@@ -144,7 +144,7 @@ export class LiveMatch implements OnDestroy {
    */
   needsPlayingXI = computed(() => {
     const m = this.match();
-    if (!m) return false;
+    if (!m || m.mode === 'single') return false;
     if (m.status !== 'scheduled' && m.status !== 'toss') return false;
     if (m.playingXIConfirmed) return false;
     return (m.teamAPlayingXI?.length ?? 0) === 0 || (m.teamBPlayingXI?.length ?? 0) === 0;

@@ -225,7 +225,12 @@ const setToss = asyncHandler(async (req, res) => {
   const match = await Match.findById(req.params.id);
   if (!match) throw ApiError.notFound('Match not found');
 
-  if (!match.playingXIConfirmed && match.teamAPlayingXI.length === 0 && match.teamBPlayingXI.length === 0) {
+  if (
+    match.mode === 'tournament' &&
+    !match.playingXIConfirmed &&
+    match.teamAPlayingXI.length === 0 &&
+    match.teamBPlayingXI.length === 0
+  ) {
     throw ApiError.badRequest('Playing XI must be confirmed before the toss');
   }
 
