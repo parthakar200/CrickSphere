@@ -90,10 +90,27 @@
       </label>
 
       @if (isRunOutStyle()) {
-        <label class="ball-controls__checkbox">
-          <input type="checkbox" [checked]="playerOutIsNonStriker()" (change)="playerOutIsNonStriker.set($any($event.target).checked)" />
-          Non-striker is the one run out (not the striker)
-        </label>
+        <div class="ball-controls__field">
+          <span>Who is out?</span>
+          <div class="ball-controls__out-toggle">
+            <button
+              type="button"
+              class="ball-controls__out-btn"
+              [class.ball-controls__out-btn--active]="!playerOutIsNonStriker()"
+              (click)="playerOutIsNonStriker.set(false)"
+            >
+              {{ striker().name }}* (Striker)
+            </button>
+            <button
+              type="button"
+              class="ball-controls__out-btn"
+              [class.ball-controls__out-btn--active]="playerOutIsNonStriker()"
+              (click)="playerOutIsNonStriker.set(true)"
+            >
+              {{ nonStriker().name }} (Non-striker)
+            </button>
+          </div>
+        </div>
       }
 
       @if (needsFielder()) {
