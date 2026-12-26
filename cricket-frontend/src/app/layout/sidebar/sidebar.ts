@@ -19,7 +19,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Tournaments', icon: 'emoji_events', route: '/tournaments' },
   { label: 'Teams', icon: 'groups', route: '/teams' },
   { label: 'Players', icon: 'sports_cricket', route: '/players' },
-  { label: 'Statistics', icon: 'monitoring', route: '/statistics' },
+  { label: 'Statistics', icon: 'bar_chart', route: '/statistics' },
   { label: 'Leaderboards', icon: 'leaderboard', route: '/leaderboards' },
   { label: 'Admin Panel', icon: 'admin_panel_settings', route: '/admin', roles: ['admin'] },
 ];
