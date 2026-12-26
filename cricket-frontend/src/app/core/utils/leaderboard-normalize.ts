@@ -33,6 +33,8 @@ type RawRow = LeaderboardRow & {
   highestScore?: number;
   fours?: number;
   sixes?: number;
+  fifties?: number;
+  hundreds?: number;
   strikeRate?: number;
   wickets?: number;
   overs?: number;
@@ -139,8 +141,8 @@ export function normalizeBattingRows(rows: LeaderboardRow[]): BattingLeaderboard
       highestScore: row.highestScore ?? 0,
       average: 0, // not computed by the tournament-scoped aggregation; omitted from the table in that mode
       strikeRate: row.strikeRate ?? (row.runs && row.ballsFaced ? (row.runs / row.ballsFaced) * 100 : 0),
-      fifties: 0,
-      hundreds: 0,
+      fifties: row.fifties ?? 0,
+      hundreds: row.hundreds ?? 0,
       fours: row.fours ?? 0,
       sixes: row.sixes ?? 0,
     };
