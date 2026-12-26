@@ -76,9 +76,22 @@ async function mostRuns({ tournamentId, localityId, limit = 50 }) {
   const rows = await CareerStats.find({ 'batting.runs': { $gt: 0 } })
     .sort({ 'batting.runs': -1 })
     .limit(limit)
-    .populate('player', 'name photo');
+    .populate('player', 'name photo')
+    .lean();
 
-  return rows;
+  return rows.map((r) => ({
+    player: r.player,
+    matches: r.matchesPlayed,
+    innings: r.batting?.innings ?? 0,
+    runs: r.batting?.runs ?? 0,
+    highestScore: r.batting?.highestScore ?? 0,
+    average: r.batting?.average ?? 0,
+    strikeRate: r.batting?.strikeRate ?? 0,
+    fifties: r.batting?.fifties ?? 0,
+    hundreds: r.batting?.hundreds ?? 0,
+    fours: r.batting?.fours ?? 0,
+    sixes: r.batting?.sixes ?? 0,
+  }));
 }
 
 async function bestStrikeRate({ tournamentId, localityId, minBalls = 30, limit = 50 }) {

@@ -827,13 +827,19 @@ export class LiveMatch implements OnDestroy {
   private async emitScoringEvent<TPayload>(
     event: string,
     payload: TPayload
-  ): Promise<{ success: boolean; message?: string }> {
-    let ack = await this.socket.emitWithAck<TPayload, { success: boolean; message?: string }>(event, payload);
+  ): Promise<{ success: boolean; message?: string; liveScorecard?: LiveScorecardData | null }> {
+    let ack = await this.socket.emitWithAck<
+      TPayload,
+      { success: boolean; message?: string; liveScorecard?: LiveScorecardData | null }
+    >(event, payload);
     if (!ack.success && ack.message?.toLowerCase().includes('not authorized') && this.auth.isScorer()) {
       try {
         await firstValueFrom(this.auth.refreshAccessToken());
         await this.socket.reconnect();
-        ack = await this.socket.emitWithAck<TPayload, { success: boolean; message?: string }>(event, payload);
+        ack = await this.socket.emitWithAck<
+          TPayload,
+          { success: boolean; message?: string; liveScorecard?: LiveScorecardData | null }
+        >(event, payload);
       } catch {
         // Refresh failed; authRefreshInterceptor or caller will surface the error
       }
@@ -861,7 +867,8 @@ export class LiveMatch implements OnDestroy {
         this.manualOpeners.set(null);
         this.manualNextBatsman.set(null); // innings doc now has the real batsman ref
         this.clearPendingSelections();
-        // Note: `ball:scored` socket broadcast already calls `this.refresh()`, avoiding duplicate HTTP calls
+        if (ack.liveScorecard) this.socketScorecard.set(ack.liveScorecard);
+        else this.refresh();
       }
     } catch {
       this.notifications.error('Failed to add guest fielder');
@@ -886,6 +893,8 @@ export class LiveMatch implements OnDestroy {
       this.swapSubmitting.set(false);
       if (!ack.success) {
         this.notifications.error(ack.message || 'Failed to swap batsmen');
+      } else if (ack.liveScorecard) {
+        this.socketScorecard.set(ack.liveScorecard);
       }
     });
   }
@@ -908,6 +917,8 @@ export class LiveMatch implements OnDestroy {
         this.manualNextBowler.set(null);
         this.manualNextBatsman.set(null);
         this.clearPendingSelections();
+        if (ack.liveScorecard) this.socketScorecard.set(ack.liveScorecard);
+        else this.refresh();
       }
     });
   }

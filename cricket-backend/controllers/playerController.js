@@ -12,7 +12,7 @@ const {
   BowlingStats,
   FieldingStats,
 } = require('../models');
-const { recomputeCareerStatsForPlayers } = require('../services/statsEngine');
+const { recomputeCareerStatsForPlayer, recomputeCareerStatsForPlayers } = require('../services/statsEngine');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
 const { parseQueryOptions, buildPaginatedResponse } = require('../utils/queryHelpers');
@@ -87,12 +87,10 @@ const getPlayers = asyncHandler(async (req, res) => {
 
 // GET /api/players/:id  -> full profile including career stats
 const getPlayerById = asyncHandler(async (req, res) => {
-  const [player, careerStats] = await Promise.all([
-    Player.findById(req.params.id).lean(),
-    CareerStats.findOne({ player: req.params.id }).lean(),
-  ]);
+  const player = await Player.findById(req.params.id).lean();
   if (!player) throw ApiError.notFound('Player not found');
 
+  const careerStats = await recomputeCareerStatsForPlayer(req.params.id);
   res.json({ success: true, data: { player, careerStats: careerStats || null } });
 });
 

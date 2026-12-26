@@ -32,6 +32,12 @@ export class SocketService {
       transports: ['websocket', 'polling'],
     });
 
+    this.socket.on('connect', () => {
+      if (this.activeMatchId) {
+        this.socket?.emit('match:join', { matchId: this.activeMatchId });
+      }
+    });
+
     for (const [event, handlers] of this.listeners.entries()) {
       for (const handler of handlers) {
         this.socket.on(event, handler);
@@ -95,7 +101,20 @@ export class SocketService {
 
   emitWithAck<TPayload, TAck>(event: string, payload: TPayload): Promise<TAck> {
     return new Promise((resolve) => {
-      this.connect().emit(event, payload, (ack: TAck) => resolve(ack));
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve({ success: false, message: 'Connection timed out — please retry' } as TAck);
+        }
+      }, 15000);
+      this.connect().emit(event, payload, (ack: TAck) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(ack);
+        }
+      });
     });
   }
 
